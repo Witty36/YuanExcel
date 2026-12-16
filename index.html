@@ -42,6 +42,12 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 #editbar #imageColors button,#editbar #presets button{width:30px;height:30px;padding:0;background:transparent}
 #fastFills{display:none}
 #quickRow,.cellEditor{display:contents}
+#photoStage{position:relative}
+#photoStage.large{width:180%}
+#photoStage.large #photo{cursor:zoom-out}
+#photo{display:block}
+#sourceBox{position:absolute;pointer-events:none;border-radius:3px;outline:2px solid #6746ec;box-shadow:0 0 0 3px #fffe}
+#sourceDetail{display:none}
 #grid .cellEditor:focus-within{display:block;position:relative}
 #grid .cellText:empty::after{content:"\200b"}
 #editbar [data-fill]::before{content:"";width:var(--dot,20px);height:var(--dot,20px);border-radius:50%;background:var(--fill,#fff);box-shadow:inset 0 0 0 1px var(--rim,#0002)}
@@ -226,6 +232,8 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  .bar:has(#reviewDone:not([hidden])) #stats{display:none}
  #zoomHint{font-size:.8125rem}
  #picture{background:var(--inset)}
+ #sourceDetail{display:flex;grid-column:1/-1;grid-row:3;align-items:center;justify-content:center;gap:10px;padding:4px 0 6px;color:var(--secondary);font-size:13px;border-top:1px solid var(--line)}
+ #sourceDetail canvas{height:46px;max-width:65%;object-fit:contain;border-radius:4px}
  #togglePhoto{min-height:44px;gap:6px;padding:0 3px;font-size:.875rem}
  #togglePhoto::after{content:"";width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg) translateY(-2px)}
  #togglePhoto[aria-expanded=true]::after{transform:rotate(225deg) translate(-1px,-1px)}
@@ -348,6 +356,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
   .bar,.bar:has(#reviewNext){flex-wrap:wrap;padding-block:4px}
   #editbar{grid-template-columns:repeat(3,1fr)}
   #quickRow{grid-row:3;flex-wrap:wrap}
+  #sourceDetail{grid-row:4}
   #editbar #quickKeys{flex-basis:100%}
   #editbar #fastFills{max-width:calc(100% - 54px);margin-left:auto}
  }
@@ -454,12 +463,13 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  <label class="fileName">表格名称<input id="tableName" maxlength="31" autocomplete="off" placeholder="输入表格名称"><span>.xlsx</span></label>
  <button class="primary" id="save">下载 Excel<span class="desktopOnly">↓</span></button>
 </div></div>
-<div class="layout"><div class="panel"><div class="row bar"><strong>原始图片</strong><small id="zoomHint">点图缩放</small><button id="openCrop">裁剪表格</button><button id="togglePhoto" aria-expanded="true" aria-controls="picture">收起</button></div><div class="scroll picture" id="picture"><img id="photo" alt="上传的原图"></div></div>
+<div class="layout"><div class="panel"><div class="row bar"><strong>原始图片</strong><small id="zoomHint">点图缩放</small><button id="openCrop">裁剪表格</button><button id="togglePhoto" aria-expanded="true" aria-controls="picture">收起</button></div><div class="scroll picture" id="picture"><div id="photoStage"><img id="photo" alt="上传的原图"><div id="sourceBox" hidden></div></div></div></div>
 <div class="panel"><div class="row bar"><strong>识别结果</strong><small><span id="position" aria-label="当前选区" aria-live="polite"></span><span id="stats"></span><button id="reviewNext" type="button" title="跳到下一格待核对内容" hidden></button><button id="reviewDone" type="button" title="保留当前内容并跳到下一格，误点可撤销" hidden disabled>✓ 已核对</button></small></div><div id="editbar">
 <button id="multiBtn" aria-pressed="false" aria-controls="grid">多选</button>
 <button id="merge" title="拖选或按住 Shift 点选范围" disabled>合并<span class="desktopOnly">单元格</span></button>
 <button id="split" disabled>拆分</button>
 <button id="axisMenu" aria-label="行列操作" aria-haspopup="menu" aria-controls="context">行列 ▾</button>
+<div id="sourceDetail" hidden><span></span><canvas aria-label="当前核对格的原图"></canvas></div>
 <div id="quickRow"><div id="quickKeys" role="group" aria-label="快捷插入">
 <button type="button" title="插入上箭头" aria-label="插入上箭头">↑</button>
 <button type="button" title="插入下箭头" aria-label="插入下箭头">↓</button>
@@ -1074,6 +1084,8 @@ function identify(data,W,H){
  let start=result.findIndex(used),end=result.length;
  if(start<0)throw Error('表格为空，请检查图片或填写内容。');
  while(!used(result[end-1]))end--;
+ // 保存原图坐标索引，裁剪、删列和撤销时随单元格一起移动。
+ for(let y=start;y<end;y++)result[y].forEach((cell,x)=>{cell.sourceIndex=(y-start)*xs.length+x});
  return {table:result.slice(start,end),xs,ys:ys.slice(start,end),W,H,rounds};
 }
 async function recognizeFile(file){
@@ -1151,7 +1163,7 @@ function revealEditor(){
   const field=document.activeElement;
   if(!mobileEditor.matches||!field?.matches('#grid textarea'))return;
   const rect=field.getBoundingClientRect(),vv=window.visualViewport;
-  const top=$('quickRow').getBoundingClientRect().bottom+4;
+  const top=$('editbar').getBoundingClientRect().bottom+4;
   const bottom=(vv?vv.offsetTop+vv.height:window.innerHeight)-6;
   if(rect.height>bottom-top)return;
   if(rect.top<top)window.scrollBy(0,rect.top-top);
@@ -1586,6 +1598,7 @@ function selectedWarning(){
 }
 function updateReviewButton(){
  $('reviewDone').disabled=!selectedWarning();
+ syncOriginal();
 }
 function stats(){
  const count=$('grid').querySelectorAll('td.warn').length;
@@ -1635,7 +1648,13 @@ function nextWarning(edit){
   if(index>=0)field.setSelectionRange(index,index+1);
   else field.select();
  }
- next.scrollIntoView({block:'nearest',inline:'nearest'});
+ // 等原图局部预览占位后再定位，避免待核对格被吸顶栏遮住。
+ requestAnimationFrame(()=>{
+  if(!next.isConnected||!selectedCells.has(next))return;
+  next.scrollIntoView({block:'nearest',inline:'nearest'});
+  const offset=next.getBoundingClientRect().top-$('editbar').getBoundingClientRect().bottom;
+  if(mobileEditor.matches&&offset<0)window.scrollBy(0,offset-4);
+ });
 }
 function focusCurrent(){
  const input=slots[r][c].querySelector('textarea');
@@ -2144,7 +2163,7 @@ async function scan(file){
   geometry=await recognizeFile(file);result=geometry.table;source=file.name;
   historyStack.length=0;future.length=0;resetEditor();
   if(url)URL.revokeObjectURL(url);
-  url=URL.createObjectURL(file);$('photo').src=url;$('photo').className='';
+  url=URL.createObjectURL(file);$('photo').src=url;$('photoStage').classList.remove('large');
   showPhoto(true);$('picture').scrollTo(0,0);$('grid').parentElement.scrollTo(0,0);
   $('tableName').value=tableTitle(source.replace(/\.[^.]+$/,''));
   $('name').textContent=source;render();
@@ -2163,12 +2182,42 @@ async function scan(file){
 $('help').onclick=()=>$('guide').showModal();
 $('choose').onclick=$('again').onclick=()=>$('file').click();
 $('file').onchange=e=>{scan(e.target.files[0]);e.target.value=''};
-$('photo').onclick=()=>$('photo').classList.toggle('large');
+let sourceFrame=0;
+function syncOriginal(){
+ cancelAnimationFrame(sourceFrame);
+ sourceFrame=requestAnimationFrame(()=>{
+  const photo=$('photo'),box=$('sourceBox'),detail=$('sourceDetail'),pane=$('picture');
+  box.hidden=true;detail.hidden=true;
+  if(!geometry||!photo.naturalWidth||!photo.complete||selection!=='cell'||selectedCells.size!==1)return;
+  const td=selectedCells.values().next().value;
+  const [y,x]=td.rect,index=rows[y][x].sourceIndex;
+  if(index==null)return;
+  const {xs,ys,W,H}=geometry;
+  const [l,r]=xs[index%xs.length],[t,b]=ys[Math.floor(index/xs.length)];
+  Object.assign(box.style,{left:100*l/W+'%',top:100*t/H+'%',width:100*(r-l)/W+'%',height:100*(b-t)/H+'%'});
+  box.hidden=false;
+  if(mobileEditor.matches&&td.classList.contains('warn')){
+   const canvas=detail.querySelector('canvas');
+   canvas.width=r-l;canvas.height=b-t;
+   canvas.getContext('2d').drawImage(photo,l,t,r-l,b-t,0,0,r-l,b-t);
+   detail.querySelector('span').textContent=address(y,x)+' 原图';
+   detail.hidden=false;
+  }
+  if(!pane.clientHeight)return;
+  const target=box.getBoundingClientRect(),view=pane.getBoundingClientRect();
+  pane.scrollLeft+=target.left+target.width/2-view.left-pane.clientWidth/2;
+  pane.scrollTop+=target.top+target.height/2-view.top-pane.clientHeight/2;
+ });
+}
+$('photo').onload=syncOriginal;
+$('photo').onclick=()=>{$('photoStage').classList.toggle('large');syncOriginal()};
+window.addEventListener('resize',syncOriginal);
 function showPhoto(open){
  $('picture').classList.toggle('collapsed',!open);
  $('togglePhoto').setAttribute('aria-expanded',String(open));
  $('togglePhoto').textContent=open?'收起':'展开';
  $('zoomHint').hidden=!open;
+ if(open)syncOriginal();
 }
 $('togglePhoto').onclick=()=>showPhoto($('picture').classList.contains('collapsed'));
 
