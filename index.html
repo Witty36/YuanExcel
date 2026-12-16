@@ -353,9 +353,10 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 #cropPreview.large{width:100%}
 #cropPreview.large img{width:100%;max-height:none}
 #cropDialog #zoomCrop{flex:none;padding:0 4px;font-size:14px;color:var(--accent,#6843c9)}
-#cropRounds{font-size:14px}
+#cropRounds{font-size:14px;line-height:1.45}
+#cropRemoved{display:block;font-size:12px;color:var(--secondary,#635b79)}
 #cropBox{position:absolute;outline:2px solid #7850ef;box-shadow:0 0 0 100vmax #19132b91;pointer-events:none}
-#cropFields{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 10px;align-items:center;font-size:14px}
+#cropFields{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center;font-size:14px}
 #cropFields select{width:100%;min-width:0;font:inherit;font-size:16px;height:44px;border:0;border-radius:10px;padding:0 8px;background:var(--inset,#f4f1fb);color:inherit}
 #cropDialog footer{display:flex;gap:8px;margin-top:12px}
 #cropDialog button{min-height:44px;flex:1;font-size:15px;padding:7px}
@@ -366,7 +367,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  <div class="row"><h2 id="cropTitle">确认保留范围</h2><strong id="cropSize" aria-live="polite"></strong></div>
  <p id="cropNote">只保留紫框内的内容，裁剪后可撤销。</p>
  <div id="cropScroll"><div id="cropPreview"><img id="cropImage" alt="原图上的保留范围"><div id="cropBox"></div></div></div>
- <div class="row"><span id="cropRounds"></span><button id="zoomCrop" aria-controls="cropPreview" aria-pressed="false">放大预览</button></div>
+ <div class="row"><span id="cropRounds" aria-live="polite"><span id="cropRows"></span><span id="cropRemoved"></span></span><button id="zoomCrop" aria-controls="cropPreview" aria-pressed="false">放大预览</button></div>
  <div id="cropFields">
   <label for="cropTop">首行</label><select id="cropTop"></select>
   <label for="cropBottom">末行</label><select id="cropBottom"></select>
@@ -1740,15 +1741,18 @@ function updateCrop(){
   top:100*ys[top][0]/H+'%',bottom:100*(1-ys[bottom][1]/H)+'%'
  });
  $('cropSize').textContent=(bottom-top+1)+' 行 × '+(right-left+1)+' 列';
- $('cropRounds').textContent='保留 '+address(top,left)+' 至 '+address(bottom,right);
- for(const x of geometry.rounds){
-  if(x<left||x>right)continue;
-  const first=roundNumber(rows[top][x].text),last=roundNumber(rows[bottom][x].text);
-  if(first!==null&&last!==null&&first<=last){
-   $('cropRounds').textContent='第 '+first+' 至 '+last+' 回合';
-   break;
+ $('cropRows').textContent='保留识别表第 '+(top+1)+(top===bottom?'':' 至 '+(bottom+1))+' 行';
+ const below=ys.length-bottom-1;
+ $('cropRemoved').textContent=[top&&'上方裁去 '+top+' 行',below&&'下方裁去 '+below+' 行'].filter(Boolean).join(' · ')||'保留全部行';
+ const columns=[...geometry.rounds];
+ const x=columns.find(col=>col>=left&&col<=right)??columns[0];
+ const numbers=rows.map(row=>x===undefined?null:roundNumber(row[x].text));
+ numbers.forEach((n,j)=>{
+  const label=n===null||numbers.indexOf(n)!==numbers.lastIndexOf(n)?'第'+(j+1)+'行':'第'+n+'回合';
+  for(const field of [cropFields[0],cropFields[2]]){
+   if(field.options[j].text!==label)field.options[j].text=label;
   }
- }
+ });
  $('applyCrop').disabled=!top&&!left&&bottom===ys.length-1&&right===xs.length-1;
 }
 cropFields.forEach((field,i)=>field.onchange=()=>{
