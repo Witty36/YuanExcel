@@ -34,18 +34,18 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 #quickKeys button:active:enabled{background:#7950d7;color:white}
 #paint,#presets,#imageColors{display:flex;gap:5px;align-items:center}
 #paint{max-width:100%;flex-wrap:wrap;gap:10px;padding-right:9px;border-right:1px solid #e7e2f1}
-#presets button{width:28px;height:28px;border:1px solid var(--rim,#dcd5e9);background:var(--fill,#fff);border-radius:50%;padding:0;color:#42364c;font-weight:600;position:relative}
-#presets button:hover,#presets button[aria-pressed="true"]{outline:2px solid #9376e4;outline-offset:1px}
-#presets button:last-child:after{content:"";position:absolute;width:21px;height:2px;transform:rotate(-45deg);background:#d66779;border-radius:2px}
+#presets{gap:3px}
+#presets button{position:relative}
+#presets button:last-child:after{content:"";position:absolute;width:16px;height:2px;transform:rotate(-45deg);background:#d66779;border-radius:2px}
 #imageColors{flex-wrap:wrap;gap:3px;max-height:100px;overflow:auto}
 #imageColors small{font-size:12px;margin-right:4px}
-#editbar #imageColors button{width:30px;height:30px;padding:0}
+#editbar #imageColors button,#editbar #presets button{width:30px;height:30px;padding:0;background:transparent}
 #fastFills{display:none}
 #quickRow,.cellEditor{display:contents}
 #grid .cellEditor:focus-within{display:block;position:relative}
 #grid .cellText:empty::after{content:"\200b"}
-#imageColors button::before,#fastFills button::before{content:"";width:22px;height:22px;border-radius:50%;background:var(--fill);box-shadow:inset 0 0 0 1px #0002}
-#imageColors button[aria-pressed=true]::before,#fastFills button[aria-pressed=true]::before{content:"✓";display:grid;place-items:center;color:var(--check);outline:2px solid var(--accent,#6843c9);outline-offset:1px}
+#editbar [data-fill]::before{content:"";width:var(--dot,20px);height:var(--dot,20px);border-radius:50%;background:var(--fill,#fff);box-shadow:inset 0 0 0 1px var(--rim,#0002)}
+#editbar [data-fill][aria-pressed=true]::before{content:"✓";display:grid;place-items:center;color:var(--check,#232326);outline:2px solid var(--accent,#6843c9);outline-offset:1px}
 #editbar{gap:7px;padding:9px 10px}
 #editbar>button{padding:6px}
 @media(max-width:600px){#paint{border:0;padding:0}}
@@ -240,13 +240,9 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  #fillBtn[aria-expanded=true]+#paint{display:flex}
  #imageColors{width:100%;gap:0 2px;max-height:158px;border-bottom:1px solid var(--line);overscroll-behavior:contain}
  #imageColors small{width:100%;margin:0;padding:4px 7px}
- #editbar #imageColors button{width:44px;height:44px}
- #imageColors button::before{width:30px;height:30px}
+ #editbar{--dot:22px}
+ #editbar #imageColors button,#editbar #presets button{width:44px;height:44px}
  #presets{gap:2px}
- #presets button{width:44px;height:44px;border:7px solid var(--surface);box-shadow:inset 0 0 0 1px #0002}
- #presets button:hover{outline:none}
- #presets button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:-5px}
- #presets button[aria-pressed=true]::before{content:"✓";font-size:16px;color:#232326}
  #grid th{background:var(--inset);color:var(--secondary);border-color:var(--line);height:44px;min-width:44px}
  #grid th.axis,#grid th:hover{color:var(--accent);background:var(--tint)}
  #grid th.whole{background:var(--primary);color:var(--on-primary)}
@@ -604,14 +600,33 @@ function match(mask,w,left,right,top,bottom,afterDigit=false){
   const ring=ringGlyph(vec,ratio);
   if(ring)return [ring,0];
  }
- let best=1,name='?';
+ let best=1,name='?',three=1,five=1;
  for(const [ch,aspect,ref] of refs){
   let loss=.12*Math.abs(Math.log(ratio/aspect));
-  if(loss>=best)continue;
+  if(loss>=best&&ch!=='3'&&ch!=='5')continue;
   let sum=0;
   for(let j=0;j<560;j++){const e=ref[j]-vec[j];sum+=e*e}
   loss+=sum/(560*255*255);
+  if(ch==='3')three=Math.min(three,loss);
+  if(ch==='5')five=Math.min(five,loss);
   if(loss<best){name=ch;best=loss}
+ }
+ if(name==='3'||name==='5'){
+  // 避开顶横和中间转折，3 的上半段笔画靠右，5 的竖笔靠左。
+  let leftInk=0,rightInk=0;
+  for(let y=6;y<=10;y++)for(let x=0;x<8;x++){
+   leftInk+=vec[y*20+x];
+   rightInk+=vec[y*20+19-x];
+  }
+  const balance=(rightInk-leftInk)/(rightInk+leftInk+1);
+  const shape=balance>.45?'3':balance<-.45?'5':null;
+  const gap=Math.abs(three-five);
+  const conflict=shape&&shape!==name;
+  if(conflict&&gap<.055&&Math.abs(balance)>.65){
+   name=shape;
+   best=name==='3'?three:five;
+  }
+  return [name,best,Boolean(conflict||gap<.018||(!shape&&gap<.04))];
  }
  if(name==='回'&&!vec.some((v,i)=>i>=140&&i<420&&i%20>=5&&i%20<15&&v>128))return ['?',1];
  return [name,best];
@@ -705,7 +720,7 @@ function matchRoundLabel(mask,w,h){
  }
  return label;
 }
-function readCell(gray,rgba,W,x0,y0,w,h,darkOnly=false){
+function readCell(gray,rgba,W,x0,y0,w,h,inkLimit=0){
  const n=w*h,hist=Array.from({length:4},()=>new Uint32Array(256));
  let sum=0,min=255;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -730,7 +745,7 @@ function readCell(gray,rgba,W,x0,y0,w,h,darkOnly=false){
   if(score>best){best=score;threshold=i}
  }
  // 色块可能和笔画一起被二值化，重读时只保留较深的前景。
- if(darkOnly)threshold=Math.min(threshold,Math.round(min+(median(hist[3],n)-min)*.55));
+ if(inkLimit)threshold=Math.min(threshold,Math.round(min+(median(hist[3],n)-min)*inkLimit));
  const mask=new Uint8Array(n),ys=new Uint8Array(h),boxes=[];
  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(gray[(y+y0)*W+x+x0]<=threshold){mask[y*w+x]=1;ys[y]=1}
  for(const [a,b] of runs(ys,2)){
@@ -743,15 +758,17 @@ function readCell(gray,rgba,W,x0,y0,w,h,darkOnly=false){
    if(z-t<5||ink<6)continue;
    boxes.push([l,t,r,z]);
    const afterDigit=/\d$/.test(cell.text);
-   const [ch,loss]=match(mask,w,l,r,t,z,afterDigit);
+   const [ch,loss,uncertain]=match(mask,w,l,r,t,z,afterDigit);
    let text=loss<.24?ch:'?';
+   let review=uncertain;
    if(text==='?'&&r-l>1.1*(z-t)&&r-l<3*(z-t)){
     let score=1;
     for(let p=l+Math.floor((r-l)/3);p<=l+Math.floor(2*(r-l)/3);p++){
-     const [u,d1]=match(mask,w,l,p,t,z,afterDigit),[v,d2]=match(mask,w,p,r,t,z,/\d/.test(u));
-     if(Math.max(d1,d2)<.22&&d1+d2<score){score=d1+d2;text=u+v}
+     const [u,d1,q1]=match(mask,w,l,p,t,z,afterDigit),[v,d2,q2]=match(mask,w,p,r,t,z,/\d/.test(u));
+     if(Math.max(d1,d2)<.22&&d1+d2<score){score=d1+d2;text=u+v;review=q1||q2}
     }
    }
+   if(review)cell.review=true;
    cell.text+=text;
   }
  }
@@ -763,11 +780,13 @@ function readCell(gray,rgba,W,x0,y0,w,h,darkOnly=false){
  if(/[回合?]/.test(cell.text)&&!/^\d+回合$/.test(cell.text)){
   cell.roundCandidate=matchRoundLabel(mask,w,h);
  }
- if(!darkOnly&&cell.text.includes('圈')){
-  const retry=readCell(gray,rgba,W,x0,y0,w,h,true);
-  if(/^(\d+[AO↑↓圈])+$/.test(retry.text)&&!retry.ringText){
-   if(retry.text!==cell.text)retry.review=true;
-   return retry;
+ if(!inkLimit&&cell.text.includes('圈')){
+  for(const limit of [.55,.38]){
+   const retry=readCell(gray,rgba,W,x0,y0,w,h,limit);
+   if(/^(\d+[AO↑↓圈])+$/.test(retry.text)&&!retry.ringText){
+    if(retry.text!==cell.text||cell.review)retry.review=true;
+    return retry;
+   }
   }
   cell.review=true;
  }
@@ -989,7 +1008,7 @@ function identify(data,W,H){
   return row.map(({text,bg,solid,highlight,review},c)=>{
    const fixed=rows.length>=3&&cols[c].count>=.8*rows.length&&close(cols[c].color,bg);
    const mark=solid&&!fixed&&!(band&&close(rows[r].color,bg))&&Math.min(...bg)<244;
-   if(rounds.has(c))return {text,color:''};
+   if(rounds.has(c))return {text,review,color:''};
    const fill=highlight||(mark?bg:null);
    if(fill&&backgrounds.some(color=>close(color,fill)))return {text,color:''};
    return {text,review,color:fill?fill.map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase():''};
