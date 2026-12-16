@@ -218,7 +218,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  #togglePhoto::after{content:"";width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg) translateY(-2px)}
  #togglePhoto[aria-expanded=true]::after{transform:rotate(225deg) translate(-1px,-1px)}
  .layout .panel:has(#editbar){overflow:clip}
- #editbar{display:grid;position:sticky;top:calc(var(--visual-top,0px) - 44px);z-index:6;background:var(--surface);grid-template-columns:repeat(3,1fr) minmax(52px,1.3fr) repeat(2,1fr);gap:0;padding:0 6px}
+ #editbar{display:grid;position:sticky;top:calc(var(--visual-top,0px) + env(safe-area-inset-top,0px));z-index:6;background:var(--surface);grid-template-columns:repeat(3,1fr) minmax(52px,1.3fr) repeat(2,1fr);gap:0;padding:0 6px}
  #editbar>button,#editbar #axisMenu,#editbar #multiBtn{display:inline-flex;background:none;color:var(--accent);margin:0;padding:0;height:44px;gap:4px;font-size:.875rem;white-space:nowrap}
  #editbar button:disabled{color:var(--secondary);opacity:.5}
  #editbar #multiBtn[aria-pressed="true"]{background:var(--tint);color:var(--accent)}
@@ -340,7 +340,6 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
   #work .top h2{white-space:normal}
   .bar,.bar:has(#reviewNext){flex-wrap:wrap;padding-block:4px}
   #editbar{grid-template-columns:repeat(3,1fr)}
-  #editbar{top:calc(var(--visual-top,0px) - 88px)}
   #quickRow{grid-row:3;flex-wrap:wrap}
   #editbar #quickKeys{flex-basis:100%}
   #editbar #fastFills{max-width:calc(100% - 54px);margin-left:auto}
@@ -491,8 +490,9 @@ function runs(bits,gap=0){
  return out;
 }
 // 横向或纵向做一维闭运算，把窄网格线与宽底纹区分开。
-function edges(gray,n,lines,stride,step,bands=[]){
+function edges(gray,n,lines,stride,step,bands=[],bright=null){
  const count=new Uint32Array(n),weight=new Float64Array(n),tmp=new Uint8Array(n);
+ const colorLines=new Uint32Array(n);
  // 表头较高时，连续两行中位置一致、贯穿各行的细线也可作为列界。
  const hits=new Uint32Array(n),previous=new Uint8Array(n),local=new Uint8Array(n);
  let band=0;
@@ -508,6 +508,12 @@ function edges(gray,n,lines,stride,step,bands=[]){
    let low=255;
    for(let k=Math.max(0,x-8);k<=Math.min(n-1,x+8);k++)low=Math.min(low,tmp[k]);
    const delta=low-gray[base+x*stride];
+   // 彩色底上的中性细线可能与背景等亮。要求最亮通道在两侧都形成连续落差。
+   if(bright&&x>=4&&x+4<n){
+    const p=base+x*stride;
+    const contrast=Math.min(bright[p-4*stride],bright[p+4*stride])-bright[p];
+    if(contrast>=4)colorLines[x]++;
+   }
    if(delta>=4)count[x]++;
    if(inside&&delta>=4&&low>=140)hits[x]++;
    weight[x]+=delta;
@@ -524,7 +530,7 @@ function edges(gray,n,lines,stride,step,bands=[]){
  }
  // 保留边线占据的范围，避免双线或压缩阴影进入文字区域。
  const borders=[{lo:0,hi:0,peak:0}];
- for(const [a,b] of runs(count.map((v,x)=>v>lines/2||local[x]),4)){
+ for(const [a,b] of runs(count.map((v,x)=>v>lines/2||local[x]||colorLines[x]>=lines*.7),4)){
   let best=a;
   for(let i=a+1;i<b;i++)if(weight[i]>weight[best])best=i;
   const prev=borders[borders.length-1];
@@ -640,7 +646,7 @@ function labelShape(mask,w,h){
   l=Math.min(l,x);r=Math.max(r,x+1);t=Math.min(t,y);b=Math.max(b,y+1);
  }
  const ratio=(r-l)/(b-t);
- if(b-t<8||ratio<3||ratio>7.6)return null;
+ if(b-t<8||ratio<2.2||ratio>7.6)return null;
  const vec=new Float32Array(80*16);
  for(let y=t;y<b;y++)for(let x=l;x<r;x++)if(mask[y*w+x]){
   const u=(x-l+.5)*80/(r-l)-.5,v=(y-t+.5)*16/(b-t)-.5;
@@ -659,7 +665,7 @@ function loadRoundRefs(){
  const ctx=canvas.getContext('2d',{willReadFrequently:true});
  for(const font of ['14px sans-serif','24px sans-serif','bold 28px sans-serif','24px serif']){
   ctx.font=font;
-  for(let n=1;n<=50;n++)for(const text of ['第'+chineseRound(n)+'回合','第'+n+'回合']){
+  for(let n=1;n<=50;n++)for(const text of ['第'+chineseRound(n)+'回合','第'+n+'回合',n+'回合']){
    ctx.clearRect(0,0,240,48);ctx.fillText(text,2,36);
    const data=ctx.getImageData(0,0,240,48).data,mask=new Uint8Array(240*48);
    for(let i=0;i<mask.length;i++)mask[i]=data[i*4+3]>=128;
@@ -863,7 +869,7 @@ function roundColumns(table,activity,strong=null){
  return labeled.size?labeled:numeric;
 }
 // 用正文独立重建列界。表头、文字和水印叠加出的深色像素不一定是连续竖线。
-function reconcileColumns(gray,W,xs,ys,cells,read){
+function reconcileColumns(gray,W,xs,ys,cells,read,bright){
  const actionRows=[];
  cells.forEach((row,y)=>{
   if(row.filter(cell=>actionText(cell.text)).length>=2)actionRows.push(y);
@@ -882,7 +888,7 @@ function reconcileColumns(gray,W,xs,ys,cells,read){
     const p=j*W+x;
     const left=Math.max(gray[p-4],gray[p-2]);
     const right=Math.max(gray[p+4],gray[p+2]);
-    if(Math.min(left,right)-gray[p]>=4)dark++;
+    if(Math.min(left,right)-gray[p]>=4||Math.min(bright[p-4],bright[p+4])-bright[p]>=4)dark++;
    }
    if(dark>=(end-top)*.72)votes[x]++;
   }
@@ -914,14 +920,18 @@ function reconcileColumns(gray,W,xs,ys,cells,read){
 }
 function identify(data,W,H){
  loadFeatures();
- const g=new Uint8Array(W*H);
- for(let i=0;i<g.length;i++)g[i]=Math.round(.299*data[4*i]+.587*data[4*i+1]+.114*data[4*i+2]);
- const ys=splitBands(g,W,edges(g,H,W,W,1)),xs=edges(g,W,H,1,W,ys);
+ const g=new Uint8Array(W*H),bright=new Uint8Array(W*H);
+ for(let i=0;i<g.length;i++){
+  const r=data[4*i],green=data[4*i+1],b=data[4*i+2];
+  g[i]=Math.round(.299*r+.587*green+.114*b);
+  bright[i]=Math.max(r,green,b);
+ }
+ const ys=splitBands(g,W,edges(g,H,W,W,1,[],bright)),xs=edges(g,W,H,1,W,ys,bright);
  if(xs.length===1&&ys.length===1)throw Error('未发现表格内部网格，请检查图片。');
  if(xs.length*ys.length>15000||xs.length>256)throw Error('检测到过多网格，请检查图片。');
  const read=([left,right],[top,bottom])=>readCell(g,data,W,left,top,right-left,bottom-top);
  const cells=ys.map(band=>xs.map(col=>read(col,band)));
- reconcileColumns(g,W,xs,ys,cells,read);
+ reconcileColumns(g,W,xs,ys,cells,read,bright);
  confirmRoundLabels(cells);
  const rounds=roundColumns(cells,cells.map(row=>row.some(cell=>actionText(cell.text))));
  for(const row of cells)row.forEach((cell,x)=>{
@@ -940,7 +950,10 @@ function identify(data,W,H){
  const cols=cells[0].map((_,c)=>mode(cells.map(row=>row[c].bg)));
  const result=cells.map((row,r)=>{
   const common=i=>rows[i]&&rows[i].count>row.length/2;
-  const band=common(r)&&(rows.length<4||[-2,-1,1,2].some(k=>common(r+k)&&close(rows[r].color,rows[r+k].color)));
+  // 有回合列时用它判断底纹，连续多行的动作标色也可能占据整行的大多数格子。
+  const dominant=rows[r].color;
+  const pale=Math.max(...dominant)-Math.min(...dominant)<48;
+  const band=!backgrounds.length&&pale&&common(r)&&(rows.length<4||[-2,-1,1,2].some(k=>common(r+k)&&close(dominant,rows[r+k].color)));
   return row.map(({text,bg,solid,highlight},c)=>{
    const fixed=rows.length>=3&&cols[c].count>=.8*rows.length&&close(cols[c].color,bg);
    const mark=solid&&!fixed&&!(band&&close(rows[r].color,bg))&&Math.min(...bg)<244;
