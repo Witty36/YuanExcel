@@ -227,13 +227,14 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  @media(prefers-color-scheme:dark){#reviewNext .missingCount{color:#ff918b}}
  @media(max-width:420px){.bar:has(#reviewNext .missingCount + span) strong{display:none}}
  #reviewNext::after{content:"↓"}
- #reviewDone{margin:0;padding:0 6px;min-height:44px;background:transparent}
+ #reviewDone{display:none}
  .bar:has(#reviewDone:not([hidden])){min-height:46px}
  .bar:has(#reviewDone:not([hidden])) #stats{display:none}
  #zoomHint{font-size:.8125rem}
  #picture{background:var(--inset)}
- #sourceDetail{display:flex;grid-column:1/-1;grid-row:3;align-items:center;justify-content:center;gap:10px;padding:4px 0 6px;color:var(--secondary);font-size:13px;border-top:1px solid var(--line)}
- #sourceDetail canvas{height:46px;max-width:65%;object-fit:contain;border-radius:4px}
+ #sourceDetail{display:grid;grid-column:1/-1;grid-row:3;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:4px 6px 6px;color:var(--secondary);font-size:13px;border-top:1px solid var(--line)}
+ #sourceDetail canvas{height:46px;max-width:100%;justify-self:center;object-fit:contain;border-radius:4px}
+ #editbar #reviewHere{grid-column:3;min-height:44px;padding:0 12px;border-radius:22px;font-size:14px;white-space:nowrap;background:var(--primary);color:var(--on-primary)}
  #togglePhoto{min-height:44px;gap:6px;padding:0 3px;font-size:.875rem}
  #togglePhoto::after{content:"";width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg) translateY(-2px)}
  #togglePhoto[aria-expanded=true]::after{transform:rotate(225deg) translate(-1px,-1px)}
@@ -469,7 +470,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 <button id="merge" title="拖选或按住 Shift 点选范围" disabled>合并<span class="desktopOnly">单元格</span></button>
 <button id="split" disabled>拆分</button>
 <button id="axisMenu" aria-label="行列操作" aria-haspopup="menu" aria-controls="context">行列 ▾</button>
-<div id="sourceDetail" hidden><span></span><canvas aria-label="当前核对格的原图"></canvas></div>
+<div id="sourceDetail" hidden><span></span><canvas aria-label="当前核对格的原图"></canvas><button id="reviewHere" type="button" disabled>✓ 已核对</button></div>
 <div id="quickRow"><div id="quickKeys" role="group" aria-label="快捷插入">
 <button type="button" title="插入上箭头" aria-label="插入上箭头">↑</button>
 <button type="button" title="插入下箭头" aria-label="插入下箭头">↓</button>
@@ -1597,7 +1598,15 @@ function selectedWarning(){
  return td.classList.contains('warn')?td:null;
 }
 function updateReviewButton(){
- $('reviewDone').disabled=!selectedWarning();
+ const td=selectedWarning();
+ $('reviewDone').disabled=$('reviewHere').disabled=!td;
+ const detail=$('sourceDetail');
+ detail.hidden=!td;
+ if(td){
+  const [y,x]=td.rect;
+  detail.querySelector('span').textContent=address(y,x);
+  detail.querySelector('canvas').hidden=true;
+ }
  syncOriginal();
 }
 function stats(){
@@ -1621,7 +1630,7 @@ function stats(){
  }
  historyButtons();
 }
-$('reviewDone').onclick=()=>{
+$('reviewHere').onclick=$('reviewDone').onclick=()=>{
  const td=selectedWarning();
  if(!td)return;
  const [y,x]=td.rect;
@@ -2187,7 +2196,7 @@ function syncOriginal(){
  cancelAnimationFrame(sourceFrame);
  sourceFrame=requestAnimationFrame(()=>{
   const photo=$('photo'),box=$('sourceBox'),detail=$('sourceDetail'),pane=$('picture');
-  box.hidden=true;detail.hidden=true;
+  box.hidden=true;
   if(!geometry||!photo.naturalWidth||!photo.complete||selection!=='cell'||selectedCells.size!==1)return;
   const td=selectedCells.values().next().value;
   const [y,x]=td.rect,index=rows[y][x].sourceIndex;
@@ -2201,7 +2210,7 @@ function syncOriginal(){
    canvas.width=r-l;canvas.height=b-t;
    canvas.getContext('2d').drawImage(photo,l,t,r-l,b-t,0,0,r-l,b-t);
    detail.querySelector('span').textContent=address(y,x)+' 原图';
-   detail.hidden=false;
+   canvas.hidden=false;
   }
   if(!pane.clientHeight)return;
   const target=box.getBoundingClientRect(),view=pane.getBoundingClientRect();
