@@ -1450,7 +1450,9 @@ function selectCell(y,x,kind='cell',target=null,indices=null){
  pos.textContent=kind==='row'?(y+1)+':'+(y+1):kind==='col'?colName(x+1)+':'+colName(x+1):
   address(t,l)+(t===b&&l===a?'':':'+address(b,a));
  if(picked)pos.textContent=picked.length+(kind==='cell'?' 格':kind==='row'?' 行':' 列');
- pos.title='当前选区 '+pos.textContent;
+ pos.hidden=!chosen.size;
+ pos.title=chosen.size?'当前选区 '+pos.textContent:'';
+ $('axisMenu').disabled=!chosen.size;
  $('merge').disabled=kind!=='cell'||chosen.size<2||!!picked;
  $('split').disabled=kind!=='cell'||!hasMerge||!!picked;
  for(const button of quickKeys)button.disabled=kind!=='cell'||chosen.size!==1;
@@ -1508,7 +1510,9 @@ function updatePaint(chosen){
   colors.add(fillColor(rows[i][j]));
  }
  const sample=colors.size===1&&colors.values().next().value;
+ fillBtn.disabled=!chosen.size;
  for(const btn of $('editbar').querySelectorAll('[data-fill]')){
+  btn.disabled=!chosen.size;
   const pressed=String(!!sample&&btn.dataset.fill===sample);
   if(btn.getAttribute('aria-pressed')!==pressed)btn.setAttribute('aria-pressed',pressed);
  }
@@ -1549,21 +1553,22 @@ function extend(y,x){
 }
 let multiMode=false;
 function setMultiMode(active,refresh=true){
- const leaveEmpty=multiMode&&!selectedCells.size;
  multiMode=active;
  $('grid').classList.toggle('selecting',active);
  $('multiBtn').setAttribute('aria-pressed',String(active));
  $('multiBtn').textContent=active?'完成':'多选';
  $('rangeHint').hidden=!active;
- if(!refresh)return;
- if(active)selectCell(r,c,'cell',null,[]);
- else if(leaveEmpty&&picked?.length===0)selectCell(r,c);
- else if(!active){positionGrips();updateReviewButton()}
+ // 空数组表示没有选中任何格子，避免退出多选后回落到上一次点选的单格。
+ if(refresh)selectCell(r,c,'cell',null,[]);
 }
 $('multiBtn').onclick=()=>setMultiMode(!multiMode);
 document.addEventListener('pointerdown',e=>{
  if(!multiMode||e.target.closest('#grid td,#multiBtn,#fastFills,#fillBtn,#paint,#reviewHere'))return;
- if(e.target.closest('button,#grid th,input'))setMultiMode(false);
+ // 其他工具仍需读取原选区，不能在其 click 事件前清空。
+ if(e.target.closest('button,#grid th,input')){
+  setMultiMode(false,false);
+  positionGrips();updateReviewButton();
+ }
 });
 document.addEventListener('keydown',e=>{
  if(multiMode&&e.key==='Escape')setMultiMode(false);
