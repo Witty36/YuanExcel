@@ -353,11 +353,14 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 #cropPreview.large{width:100%}
 #cropPreview.large img{width:100%;max-height:none}
 #cropDialog #zoomCrop{flex:none;padding:0 4px;font-size:14px;color:var(--accent,#6843c9)}
-#cropRounds{font-size:14px;line-height:1.45}
-#cropRemoved{display:block;font-size:12px;color:var(--secondary,#635b79)}
+#cropDialog #resetCrop{flex:none;font-size:14px;padding:0 4px;color:var(--accent,#6843c9)}
+#cropDialog button:disabled{opacity:.35;cursor:default}
 #cropBox{position:absolute;outline:2px solid #7850ef;box-shadow:0 0 0 100vmax #19132b91;pointer-events:none}
-#cropFields{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center;font-size:14px}
-#cropFields select{width:100%;min-width:0;font:inherit;font-size:16px;height:44px;border:0;border-radius:10px;padding:0 8px;background:var(--inset,#f4f1fb);color:inherit}
+#cropFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+#cropFields div{display:flex;align-items:center;font-size:14px;gap:4px}
+#cropDialog #cropFields button{padding:0;font-size:14px;border-radius:10px;background:var(--inset,#f4f1fb);color:var(--accent,#6843c9);touch-action:manipulation}
+#cropDialog #cropFields button:active:not(:disabled){background:var(--accent,#6843c9);color:white}
+@media(max-width:360px){#cropFields{column-gap:6px}#cropDialog #cropFields button{font-size:13px}}
 #cropDialog footer{display:flex;gap:8px;margin-top:12px}
 #cropDialog button{min-height:44px;flex:1;font-size:15px;padding:7px}
 #cropDialog .primary{flex:1.35}
@@ -365,14 +368,14 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 </style></head><body>
 <dialog id="cropDialog" aria-labelledby="cropTitle" aria-describedby="cropNote">
  <div class="row"><h2 id="cropTitle">确认保留范围</h2><strong id="cropSize" aria-live="polite"></strong></div>
- <p id="cropNote">只保留紫框内的内容。框选有误时，可在下方调整四条边。</p>
+ <p id="cropNote">只保留紫框内的内容。点「−」缩小范围，点「+」补回。</p>
  <div id="cropScroll"><div id="cropPreview"><img id="cropImage" alt="原图上的保留范围"><div id="cropBox"></div></div></div>
- <div class="row"><span id="cropRounds" aria-live="polite"><span id="cropRows"></span><span id="cropRemoved"></span></span><button id="zoomCrop" aria-controls="cropPreview" aria-pressed="false">放大预览</button></div>
+ <div class="row"><button id="resetCrop">恢复自动框选</button><button id="zoomCrop" aria-controls="cropPreview" aria-pressed="false">放大预览</button></div>
  <div id="cropFields">
-  <label for="cropTop">上边</label><select id="cropTop"></select>
-  <label for="cropBottom">下边</label><select id="cropBottom"></select>
-  <label for="cropLeft">左边</label><select id="cropLeft"></select>
-  <label for="cropRight">右边</label><select id="cropRight"></select>
+  <div data-edge="0">上方<button aria-label="上方少留一行">−1行</button><button aria-label="上方多留一行">+1行</button></div>
+  <div data-edge="2">下方<button aria-label="下方少留一行">−1行</button><button aria-label="下方多留一行">+1行</button></div>
+  <div data-edge="1">左侧<button aria-label="左侧少留一列">−1列</button><button aria-label="左侧多留一列">+1列</button></div>
+  <div data-edge="3">右侧<button aria-label="右侧少留一列">−1列</button><button aria-label="右侧多留一列">+1列</button></div>
  </div>
  <footer><button id="skipCrop">保留全部</button><button class="primary" id="applyCrop">确认裁剪</button></footer>
 </dialog>
@@ -802,6 +805,11 @@ function roundColumns(table,activity,strong=null){
    const text=table[y][x].text,n=roundNumber(text);
    if(n===null)continue;
    if(text.includes('回合')){
+    // 标题可能写着总回合数。没有同行动作时，需有邻近的连续编号佐证。
+    if(!activity[y]&&![-2,-1,1,2].some(gap=>{
+     const other=table[y+gap]?.[x];
+     return other&&roundNumber(other.text)===n+gap;
+    }))continue;
     labeled.add(x);
     if(strong)strong[y]=true;
    }
@@ -1696,12 +1704,16 @@ function suggestCrop(table,xs){
  let top=first,bottom=last;
  // 有效区中间的空回合、合并格和识别不完整的行列始终保留。
  const body=table.slice(top,bottom+1);
- const active=table[0].map((_,x)=>body.some(row=>actionText(row[x].text)));
- const widths=xs.flatMap(([l,r],x)=>active[x]?[r-l]:[]).sort((a,b)=>a-b);
+ const actions=table[0].map((_,x)=>body.filter(row=>actionText(row[x].text)).length);
+ const active=actions.map(n=>n>0);
+ const widths=xs.flatMap(([l,r],x)=>actions[x]>=2?[r-l]:[]).sort((a,b)=>a-b);
  if(!widths.length)return null;
  const typical=widths[Math.floor(widths.length/2)];
  function margin(x){
-  if(active[x]||numbered.has(x))return false;
+  if(numbered.has(x))return false;
+  // 备注常被读成零散符号或空白。仅在正文有多列稳定动作时排除明显更宽的边栏。
+  if(widths.length>=2&&xs[x][1]-xs[x][0]>typical*1.8&&!active[x])return true;
+  if(active[x])return false;
   const cells=body.map(row=>row[x]),texts=cells.map(cell=>cell.text).filter(Boolean);
   const w=xs[x][1]-xs[x][0];
   if(!texts.length)return !cells.some(cell=>cell.color)&&w<typical*.7;
@@ -1732,49 +1744,41 @@ function suggestCrop(table,xs){
  if(!top&&!left&&bottom===height-1&&right===width-1)return null;
  return [top,left,bottom,right];
 }
-const cropDialog=$('cropDialog'),cropFields=['cropTop','cropLeft','cropBottom','cropRight'].map($);
-function cropHint(text){
- const chars=Array.from(text||'');
- return chars.length?'·'+chars.slice(0,2).join('')+(chars.length>2?'…':''):'';
-}
-function setCropLabel(axis,j,label){
- for(const field of [cropFields[axis],cropFields[axis+2]]){
-  if(field.options[j].text!==label)field.options[j].text=label;
- }
-}
+const cropDialog=$('cropDialog'),cropEdges=[...$('cropFields').children];
+let cropBounds,initialCrop;
 function updateCrop(){
- const [top,left,bottom,right]=cropFields.map(field=>field.selectedIndex);
+ const [top,left,bottom,right]=cropBounds;
  const {xs,ys,W,H}=geometry;
  Object.assign($('cropBox').style,{
   left:100*xs[left][0]/W+'%',right:100*(1-xs[right][1]/W)+'%',
   top:100*ys[top][0]/H+'%',bottom:100*(1-ys[bottom][1]/H)+'%'
  });
  $('cropSize').textContent=(bottom-top+1)+' 行 × '+(right-left+1)+' 列';
- $('cropRows').textContent='保留识别表第 '+(top+1)+(top===bottom?'':' 至 '+(bottom+1))+' 行';
- const below=ys.length-bottom-1;
- $('cropRemoved').textContent=[top&&'上方裁去 '+top+' 行',below&&'下方裁去 '+below+' 行'].filter(Boolean).join(' · ')||'保留全部行';
- const columns=[...geometry.rounds];
- const x=columns.find(col=>col>=left&&col<=right)??columns[0];
- const numbers=rows.map(row=>x===undefined?null:roundNumber(row[x].text));
- numbers.forEach((n,j)=>{
-  const unique=n!==null&&numbers.indexOf(n)===numbers.lastIndexOf(n);
-  const sample=rows[j].find(cell=>cell.text)?.text;
-  setCropLabel(0,j,unique?'第'+n+'回合':(j+1)+'行'+cropHint(sample));
- });
- const kept=rows.slice(top,bottom+1);
- xs.forEach((_,j)=>{
-  const sample=geometry.rounds.has(j)?'回合':kept.find(row=>row[j].text)?.[j].text;
-  setCropLabel(1,j,colName(j+1)+'列'+cropHint(sample));
- });
+ for(const group of cropEdges){
+  const i=Number(group.dataset.edge);
+  const limit=(i%2?xs:ys).length-1;
+  group.children[0].disabled=cropBounds[i]===cropBounds[(i+2)%4];
+  group.children[1].disabled=cropBounds[i]===(i<2?0:limit);
+ }
+ $('resetCrop').disabled=cropBounds.every((value,i)=>value===initialCrop[i]);
  $('applyCrop').disabled=!top&&!left&&bottom===ys.length-1&&right===xs.length-1;
 }
-cropFields.forEach((field,i)=>field.onchange=()=>{
- const other=cropFields[(i+2)%4];
- if(i<2?field.selectedIndex>other.selectedIndex:field.selectedIndex<other.selectedIndex)
-  other.selectedIndex=field.selectedIndex;
+for(const group of cropEdges){
+ const i=Number(group.dataset.edge);
+ const inward=i<2?1:-1;
+ function moveEdge(delta){
+  cropBounds[i]+=delta;
+  updateCrop();
+  if(i%2===0&&$('cropPreview').classList.contains('large'))scrollCrop(i===2);
+ }
+ group.children[0].onclick=()=>moveEdge(inward);
+ group.children[1].onclick=()=>moveEdge(-inward);
+}
+$('resetCrop').onclick=()=>{
+ cropBounds=initialCrop.slice();
  updateCrop();
- if(i%2===0&&$('cropPreview').classList.contains('large'))scrollCrop(i===2);
-});
+ if($('cropPreview').classList.contains('large'))scrollCrop(false);
+};
 function scrollCrop(end){
  const box=$('cropBox'),view=$('cropScroll');
  view.scrollTop=end?box.offsetTop+box.offsetHeight-view.clientHeight+20:box.offsetTop-20;
@@ -1788,17 +1792,14 @@ function zoomCrop(large){
 $('zoomCrop').onclick=()=>zoomCrop(!$('cropPreview').classList.contains('large'));
 function previewCrop(bounds){
  $('cropImage').src=url;
- cropFields.forEach((field,i)=>{
-  const axis=i%2?geometry.xs:geometry.ys;
-  field.replaceChildren(...axis.map((_,j)=>new Option(i%2?colName(j+1):String(j+1),j)));
-  field.selectedIndex=bounds[i];
- });
+ initialCrop=bounds.slice();
+ cropBounds=bounds.slice();
  updateCrop();cropDialog.showModal();zoomCrop(false);cropDialog.scrollTop=0;
 }
 $('openCrop').onclick=()=>previewCrop(suggestCrop(rows,geometry.xs)||[0,0,rows.length-1,rows[0].length-1]);
 $('skipCrop').onclick=()=>cropDialog.close();
 $('applyCrop').onclick=()=>{
- const [top,left,bottom,right]=cropFields.map(field=>field.selectedIndex);
+ const [top,left,bottom,right]=cropBounds;
  remember();
  rows=rows.slice(top,bottom+1).map(row=>row.slice(left,right+1));
  palette=colorGroups(rows.map(row=>row.filter(cell=>!cell.manual)));
