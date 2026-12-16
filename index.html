@@ -46,7 +46,9 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 #photoStage.large{width:180%}
 #photoStage.large #photo{cursor:zoom-out}
 #photo{display:block}
-#sourceBox{position:absolute;pointer-events:none;border-radius:3px;outline:2px solid #6746ec;box-shadow:0 0 0 3px #fffe}
+#sourceBox{position:absolute;inset:0;pointer-events:none}
+#sourceBox span{position:absolute;border-radius:3px;outline:1px solid #6746ec;background:#6746ec21}
+#sourceBox .current{z-index:1;outline:2px solid #6746ec;box-shadow:0 0 0 3px #fffe;background:transparent}
 #sourceDetail{display:none}
 #grid .cellEditor:focus-within{display:block;position:relative}
 #grid .cellText:empty::after{content:"\200b"}
@@ -238,6 +240,8 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  #picture{background:var(--inset)}
  #sourceDetail{display:grid;grid-column:1/-1;grid-row:3;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:4px 6px 6px;color:var(--secondary);font-size:13px;border-top:1px solid var(--line)}
  #sourceDetail canvas{height:46px;max-width:100%;justify-self:center;object-fit:contain;border-radius:4px}
+ #editbar:has(#sourceDetail:not([hidden]))+#rangeHint{display:none}
+ #sourceDetail:has(#reviewHere[hidden])::after{content:attr(data-count);font-variant-numeric:tabular-nums}
  #editbar #reviewHere{grid-column:3;min-height:44px;padding:0 12px;border-radius:22px;font-size:14px;white-space:nowrap;background:var(--primary);color:var(--on-primary)}
  #togglePhoto{min-height:44px;gap:6px;padding:0 3px;font-size:.875rem}
  #togglePhoto::after{content:"";width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg) translateY(-2px)}
@@ -1402,7 +1406,7 @@ function setMultiMode(active,refresh=true){
  if(!refresh)return;
  if(active)selectCell(r,c,'cell',null,[]);
  else if(leaveEmpty&&picked?.length===0)selectCell(r,c);
- else if(!active)positionGrips();
+ else if(!active){positionGrips();updateReviewButton()}
 }
 $('multiBtn').onclick=()=>setMultiMode(!multiMode);
 document.addEventListener('pointerdown',e=>{
@@ -1620,12 +1624,16 @@ reviewDone.onpointerdown=e=>e.stopPropagation();
 function updateReviewButton(){
  const td=selectedWarning();
  $('reviewHere').disabled=!td;
+ $('reviewHere').hidden=!td||multiMode;
  if(!td)reviewDone.remove();
  else if(reviewDone.parentElement!==td)td.append(reviewDone);
  const detail=$('sourceDetail');
- detail.hidden=!td;
- if(td){
-  const [y,x]=td.rect;
+ const multiple=selection==='cell'&&selectedCells.size>0&&(multiMode||picked?.length>1);
+ const current=multiple?slots[r][c]:td;
+ detail.hidden=!current;
+ if(current){
+  const [y,x]=current.rect;
+  detail.dataset.count='已选 '+selectedCells.size+' 格';
   detail.querySelector('span').textContent=address(y,x);
   detail.querySelector('canvas').hidden=true;
  }
@@ -1811,7 +1819,7 @@ function toggleCell(td){
  const chosen=selection==='cell'?new Set(selectedCells):new Set();
  if(!chosen.has(td))chosen.add(td);else if(chosen.size>1||multiMode)chosen.delete(td);
  if(!chosen.size){selectCell(r,c,'cell',null,[]);return}
- const [y,x]=(chosen.has(td)?td:chosen.values().next().value).rect;
+ const [y,x]=Array.from(chosen).at(-1).rect;
  const ids=Array.from(chosen,el=>el.rect[0]*rows[0].length+el.rect[1]);
  selectCell(y,x,'cell',null,ids.length>1?ids:null);
 }
@@ -2215,25 +2223,38 @@ let sourceFrame=0;
 function syncOriginal(){
  cancelAnimationFrame(sourceFrame);
  sourceFrame=requestAnimationFrame(()=>{
-  const photo=$('photo'),box=$('sourceBox'),detail=$('sourceDetail'),pane=$('picture');
-  box.hidden=true;
-  if(!geometry||!photo.naturalWidth||!photo.complete||selection!=='cell'||selectedCells.size!==1)return;
-  const td=selectedCells.values().next().value;
-  const [y,x]=td.rect,index=rows[y][x].sourceIndex;
-  if(index==null)return;
+  const photo=$('photo'),layer=$('sourceBox'),detail=$('sourceDetail'),pane=$('picture');
+  layer.replaceChildren();
+  layer.hidden=true;
+  if(!geometry||!photo.naturalWidth||!photo.complete||selection!=='cell'||!selectedCells.size)return;
+  if(selectedCells.size>1&&!picked)return;
   const {xs,ys,W,H}=geometry;
-  const [l,r]=xs[index%xs.length],[t,b]=ys[Math.floor(index/xs.length)];
-  Object.assign(box.style,{left:100*l/W+'%',top:100*t/H+'%',width:100*(r-l)/W+'%',height:100*(b-t)/H+'%'});
-  box.hidden=false;
-  if(mobileEditor.matches&&td.classList.contains('warn')){
-   const canvas=detail.querySelector('canvas');
-   canvas.width=r-l;canvas.height=b-t;
-   canvas.getContext('2d').drawImage(photo,l,t,r-l,b-t,0,0,r-l,b-t);
-   detail.querySelector('span').textContent=address(y,x)+' 原图';
-   canvas.hidden=false;
+  const current=slots[r][c];
+  let activeBox;
+  for(const td of selectedCells){
+   const [y,x]=td.rect,index=rows[y][x].sourceIndex;
+   if(index==null){
+    if(td===current&&!detail.hidden)detail.querySelector('span').textContent=address(y,x)+' 无原图';
+    continue;
+   }
+   const [left,right]=xs[index%xs.length],[top,bottom]=ys[Math.floor(index/xs.length)];
+   const box=document.createElement('span');
+   Object.assign(box.style,{left:100*left/W+'%',top:100*top/H+'%',width:100*(right-left)/W+'%',height:100*(bottom-top)/H+'%'});
+   layer.append(box);
+   if(td!==current)continue;
+   activeBox=box;
+   box.className='current';
+   if(mobileEditor.matches&&!detail.hidden){
+    const canvas=detail.querySelector('canvas');
+    canvas.width=right-left;canvas.height=bottom-top;
+    canvas.getContext('2d').drawImage(photo,left,top,canvas.width,canvas.height,0,0,canvas.width,canvas.height);
+    detail.querySelector('span').textContent=address(y,x)+' 原图';
+    canvas.hidden=false;
+   }
   }
-  if(!pane.clientHeight)return;
-  const target=box.getBoundingClientRect(),view=pane.getBoundingClientRect();
+  layer.hidden=!layer.childElementCount;
+  if(!activeBox||!pane.clientHeight)return;
+  const target=activeBox.getBoundingClientRect(),view=pane.getBoundingClientRect();
   pane.scrollLeft+=target.left+target.width/2-view.left-pane.clientWidth/2;
   pane.scrollTop+=target.top+target.height/2-view.top-pane.clientHeight/2;
  });
