@@ -288,9 +288,15 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  #grid thead th:first-child{z-index:4}
  #grid td,#tableName{font-size:max(1rem,16px)}
  #grid td,button{touch-action:manipulation}
- #colorOptions label{min-height:44px}
- #colorOptions input{width:20px;height:20px}
- .caption{margin:10px 4px;font-size:.875rem;line-height:1.6}
+ #colorOptions{padding:0 12px;gap:0 10px;font-size:12px}
+ #colorOptions label{min-height:40px;gap:5px}
+ #colorOptions input{width:16px;height:16px}
+ #colorCount{font-size:11px;line-height:1.4;padding:4px 0}
+ #toggleTips.mobileOnly{display:inline-flex;min-height:36px;margin:2px 4px 0;padding:0;gap:7px;color:var(--secondary);font-size:13px}
+ #toggleTips::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+ #toggleTips[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+ #toggleTips[aria-expanded=false]+.caption{display:none}
+ .caption{margin:0 4px 8px;font-size:13px;line-height:1.55}
  .desktopOnly{display:none}
  .mobileOnly{display:inline}
 }
@@ -498,7 +504,8 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 </div><p id="rangeHint" role="status" hidden></p><div class="scroll"><table id="grid"></table></div>
 <div id="colorOptions" hidden><label title="仅合并图片识别出的相近底色，不改变手动填色"><input type="checkbox" id="normalizeColors" checked>合并相近底色</label><span id="colorCount"></span></div>
 </div></div>
-<p class="caption"><span class="mobileOnly">轻点选格，再点编辑。拖动选区角上的紫色手柄可框选，点「多选」可选不连续的格子。拖动行号或列字母可多选，长按可增删行列。</span><span class="desktopOnly">拖动行号或列字母可连续选择，右键增删行列。按住 Ctrl 点选不连续的格子、行或列。Ctrl + Z 撤销，Ctrl + Y 重做。</span><br>若无法识别，裁剪去除备注列与表格标题、角色名称等表头行后再尝试识别。</p></section>
+<button type="button" class="mobileOnly" id="toggleTips" aria-expanded="false" aria-controls="editTips">操作说明</button>
+<p class="caption" id="editTips"><span class="mobileOnly">轻点选格，再点编辑。拖动紫色手柄框选，点「多选」可选不连续的格子。拖动行号或列字母可多选，长按可增删行列。</span><span class="desktopOnly">拖动行号或列字母可连续选择，右键增删行列。按住 Ctrl 点选不连续的格子、行或列。Ctrl + Z 撤销，Ctrl + Y 重做。</span><br>若无法识别，裁剪去除备注列与表格标题、角色名称等表头行后再尝试识别。</p></section>
 <p role="status" id="message"></p></main>
 <dialog id="guide" aria-labelledby="guideTitle"><h2 id="guideTitle">使用说明</h2><ol>
  <li>选择或粘贴作业图片。回合编号可以写成 1、1回合、第1回合或第一回合。核对紫框后确认裁剪，或保留全部。长图可放大查看，调整末行时会跳到框底。</li>
@@ -1201,6 +1208,10 @@ function updateColorCount(){
   '底色 '+raw.size+' 种 → '+shown.size+' 种':'原始底色 '+raw.size+' 种，合并后 '+grouped.size+' 种';
 }
 $('normalizeColors').onchange=()=>render();
+$('toggleTips').onclick=()=>{
+ const button=$('toggleTips');
+ button.setAttribute('aria-expanded',String(button.getAttribute('aria-expanded')!=='true'));
+};
 let selection='cell',spans=[],range=[0,0,0,0],slots=[],drag=null;
 let picked=null,selectedCells=new Set();
 const menu=$('context');
