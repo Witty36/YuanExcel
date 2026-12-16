@@ -65,8 +65,8 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 #grid .cellText span{display:inline-block;max-width:100%;vertical-align:top}
 #grid textarea{position:absolute;inset:0;width:100%;height:100%;min-width:0;margin:0;border:0;resize:none;background:transparent;color:inherit;opacity:0;outline:none}
 #grid textarea:focus{opacity:1;word-break:break-all}
-#grid td:focus-within .cellText{visibility:hidden;word-break:break-all}
-#grid td:focus-within .cellText span{display:inline}
+#grid td:has(textarea:focus) .cellText{visibility:hidden;word-break:break-all}
+#grid td:has(textarea:focus) .cellText span{display:inline}
 #grid td.merged{background-image:linear-gradient(#8058e709,#8058e709)}
 #grid th,#grid td{scroll-margin:36px 0 0 42px}
 #grid th{cursor:pointer;user-select:none;min-width:38px;touch-action:none}
@@ -142,10 +142,14 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 #reviewNext .missingCount{color:#bd231f}
 #reviewNext{white-space:nowrap;gap:6px;margin-left:10px;padding:5px 9px;background:#fff0db;color:#9e3d00;border:1px solid #ffc080;border-radius:20px;font-size:13px}
 #reviewNext:hover{background:#ffe3bf}
-#reviewDone{font-size:13px;white-space:nowrap;padding:6px 10px;margin-left:5px;border-radius:18px;color:var(--accent,#5544cb);background:var(--tint,#eee9ff)}
-#reviewDone:disabled{opacity:.4;cursor:default}
-.bar:has(#reviewDone:not([hidden])){height:auto;min-height:58px;flex-wrap:wrap;gap:4px}
-.bar:has(#reviewDone:not([hidden])) small{display:flex;align-items:center;flex-wrap:wrap}
+#grid #reviewDone{display:flex;position:relative;margin:0 auto 5px;padding:3px 5px;max-width:100%;min-height:23px;white-space:nowrap;border-radius:12px;background:#5946cb;color:white;font-size:12px;line-height:1.25}
+#grid #reviewDone:hover{background:#4332aa}
+@media(min-width:761px) and (not (pointer:coarse)){
+ #grid td:has(#reviewDone) .cellEditor{display:block;position:relative}
+ #grid td:has(#reviewDone) :is(.cellText,textarea){padding-block:6px}
+}
+.bar:has(#reviewNext:not([hidden])){height:auto;min-height:58px;flex-wrap:wrap;gap:4px}
+.bar:has(#reviewNext:not([hidden])) small{display:flex;align-items:center;flex-wrap:wrap}
 #reviewNext::after{content:"↓";font-size:15px}
 @media(max-width:520px){.bar:has(#reviewNext){height:auto;min-height:58px;flex-wrap:wrap;gap:4px;padding-block:8px}#reviewNext{font-size:12px;margin-left:5px;padding:4px 7px}}
 @media(max-width:480px){
@@ -227,9 +231,9 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  @media(prefers-color-scheme:dark){#reviewNext .missingCount{color:#ff918b}}
  @media(max-width:420px){.bar:has(#reviewNext .missingCount + span) strong{display:none}}
  #reviewNext::after{content:"↓"}
- #reviewDone{display:none}
- .bar:has(#reviewDone:not([hidden])){min-height:46px}
- .bar:has(#reviewDone:not([hidden])) #stats{display:none}
+ #grid #reviewDone{display:none}
+ .bar:has(#reviewNext:not([hidden])){min-height:46px}
+ .bar:has(#reviewNext:not([hidden])) #stats{display:none}
  #zoomHint{font-size:.8125rem}
  #picture{background:var(--inset)}
  #sourceDetail{display:grid;grid-column:1/-1;grid-row:3;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:4px 6px 6px;color:var(--secondary);font-size:13px;border-top:1px solid var(--line)}
@@ -465,7 +469,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  <button class="primary" id="save">下载 Excel<span class="desktopOnly">↓</span></button>
 </div></div>
 <div class="layout"><div class="panel"><div class="row bar"><strong>原始图片</strong><small id="zoomHint">点图缩放</small><button id="openCrop">裁剪表格</button><button id="togglePhoto" aria-expanded="true" aria-controls="picture">收起</button></div><div class="scroll picture" id="picture"><div id="photoStage"><img id="photo" alt="上传的原图"><div id="sourceBox" hidden></div></div></div></div>
-<div class="panel"><div class="row bar"><strong>识别结果</strong><small><span id="position" aria-label="当前选区" aria-live="polite"></span><span id="stats"></span><button id="reviewNext" type="button" title="跳到下一格待核对内容" hidden></button><button id="reviewDone" type="button" title="保留当前内容并跳到下一格，误点可撤销" hidden disabled>✓ 已核对</button></small></div><div id="editbar">
+<div class="panel"><div class="row bar"><strong>识别结果</strong><small><span id="position" aria-label="当前选区" aria-live="polite"></span><span id="stats"></span><button id="reviewNext" type="button" title="跳到下一格待核对内容" hidden></button></small></div><div id="editbar">
 <button id="multiBtn" aria-pressed="false" aria-controls="grid">多选</button>
 <button id="merge" title="拖选或按住 Shift 点选范围" disabled>合并<span class="desktopOnly">单元格</span></button>
 <button id="split" disabled>拆分</button>
@@ -498,7 +502,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 <p role="status" id="message"></p></main>
 <dialog id="guide" aria-labelledby="guideTitle"><h2 id="guideTitle">使用说明</h2><ol>
  <li>选择或粘贴作业图片。回合编号可以写成 1、1回合、第1回合或第一回合。核对紫框后确认裁剪，或保留全部。长图可放大查看，调整末行时会跳到框底。</li>
- <li>黄色三角表示内容待核对。红色「!」表示整格没读出来，或有两个及以上问号。点顶部数量逐格查看，内容正确时点「已核对」。<span class="mobileOnly">轻点选格，再点编辑。选格后直接点 ↑、↓、A 或圈，可替换第一个问号。</span><span class="desktopOnly">可以直接输入数字、A、↑、↓ 或圈。</span></li>
+ <li>有问号的格子显示红色「!」，没有问号但识别存疑的格子显示黄色三角。点顶部数量逐格查看，内容正确时点「已核对」。<span class="mobileOnly">轻点选格，再点编辑。选格后直接点 ↑、↓、A 或圈，可替换第一个问号。</span><span class="desktopOnly">可以直接输入数字、A、↑、↓ 或圈。</span></li>
  <li><span class="mobileOnly">拖动选区左上角或右下角的紫色手柄调整范围。点「多选」可逐格点选，再点一次取消该格，选好后点色块一起填色。</span><span class="desktopOnly">拖动选择范围后可以合并单元格或填色。</span>拖动行号或列字母可多选，长按或右键可增删行列。</li>
  <li>点图片中识别出的色块，可给选区填上相同的底色。开启「合并相近底色」后，色板会显示归一后的颜色。</li>
  <li>可撤销最近 50 次修改。下载 Excel 时会保留整格标色，去掉交替底纹。</li>
@@ -1584,9 +1588,9 @@ menu.onkeydown=e=>{
 };
 function flagReview(td,cell){
  const text=cell.text.trim();
- const missing=text.split('?').length-1;
- const pending=!cell.confirmed&&(!!cell.review||missing>0);
- const unread=pending&&(missing>=2||missing===text.length);
+ const missing=/[?？]/.test(text);
+ const pending=!cell.confirmed&&(!!cell.review||missing);
+ const unread=pending&&(missing||!text);
  td.classList.toggle('warn',pending);
  td.classList.toggle('unread',unread);
  if(pending)td.title=unread?'内容缺失，请对照原图补录':'识别结果有疑问，请对照原图核对';
@@ -1597,9 +1601,17 @@ function selectedWarning(){
  const td=selectedCells.values().next().value;
  return td.classList.contains('warn')?td:null;
 }
+const reviewDone=document.createElement('button');
+reviewDone.id='reviewDone';
+reviewDone.type='button';
+reviewDone.textContent='✓ 已核对';
+reviewDone.title='保留当前内容并跳到下一格，误点可撤销';
+reviewDone.onpointerdown=e=>e.stopPropagation();
 function updateReviewButton(){
  const td=selectedWarning();
- $('reviewDone').disabled=$('reviewHere').disabled=!td;
+ $('reviewHere').disabled=!td;
+ if(!td)reviewDone.remove();
+ else if(reviewDone.parentElement!==td)td.append(reviewDone);
  const detail=$('sourceDetail');
  detail.hidden=!td;
  if(td){
@@ -1613,7 +1625,6 @@ function stats(){
  const count=$('grid').querySelectorAll('td.warn').length;
  $('stats').textContent=rows.length+' 行 × '+rows[0].length+' 列';
  $('reviewNext').hidden=!count;
- $('reviewDone').hidden=!count;
  updateReviewButton();
  const missing=$('grid').querySelectorAll('td.unread').length;
  const next=$('reviewNext');
@@ -1630,7 +1641,7 @@ function stats(){
  }
  historyButtons();
 }
-$('reviewHere').onclick=$('reviewDone').onclick=()=>{
+$('reviewHere').onclick=reviewDone.onclick=()=>{
  const td=selectedWarning();
  if(!td)return;
  const [y,x]=td.rect;
@@ -1653,7 +1664,7 @@ function nextWarning(edit){
  const field=next.querySelector('textarea');
  if(edit&&!touchDevice.matches){
   field.focus({preventScroll:true});
-  const index=field.value.indexOf('?');
+  const index=field.value.search(/[?？]/);
   if(index>=0)field.setSelectionRange(index,index+1);
   else field.select();
  }
@@ -1879,7 +1890,7 @@ function render(){
    let recorded=false;
    f.insertSymbol=symbol=>{
     const active=document.activeElement===f;
-    const unknown=!active&&touchDevice.matches&&!cell.confirmed?f.value.indexOf('?'):-1;
+    const unknown=!active&&touchDevice.matches&&!cell.confirmed?f.value.search(/[?？]/):-1;
     const start=active?f.selectionStart:unknown>=0?unknown:f.value.length;
     const end=active?f.selectionEnd:unknown>=0?unknown+1:start;
     if(f.value.length-(end-start)+symbol.length>f.maxLength)return;
