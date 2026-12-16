@@ -795,11 +795,19 @@ function focusCurrent(){
 $('axisMenu').onclick=e=>showMenu(e,selection,r,c);
 let holdTimer;
 function stopDrag(){clearTimeout(holdTimer);drag=null}
-document.addEventListener('pointerup',stopDrag);
+document.addEventListener('pointerup',e=>{
+ if(drag?.touch&&drag.pointerId!==e.pointerId)return;
+ const tap=drag;
+ stopDrag();
+ if(tap?.deferTap)chooseAxis(tap.kind,[tap.start],tap.start);
+});
 document.addEventListener('pointercancel',stopDrag);
 window.addEventListener('blur',stopDrag);
 document.addEventListener('pointermove',e=>{
- if(drag?.touch && Math.hypot(e.clientX-drag.px,e.clientY-drag.py)>9)clearTimeout(holdTimer);
+ if(drag?.touch && drag.pointerId===e.pointerId && Math.hypot(e.clientX-drag.px,e.clientY-drag.py)>9){
+  clearTimeout(holdTimer);
+  drag.deferTap=false;
+ }
 });
 function axisIndices(kind){
  if(selection===kind&&picked)return picked;
@@ -825,8 +833,11 @@ function headerEvents(th,kind,index){
    chooseAxis(kind,ids,index);return;
   }
   const start=e.shiftKey&&selection===kind?(kind==='row'?r:c):index;
-  chooseThrough(kind,start,index);
-  drag={kind,start,end:index,touch:e.pointerType==='touch',px:e.clientX,py:e.clientY};
+  // 触摸选区内的表头时，等到确认是轻点再收起多选。长按和取消都保留原选区。
+  const touch=e.pointerType==='touch';
+  const deferTap=touch&&!e.shiftKey&&selection===kind&&picked?.length>1&&picked.includes(index);
+  if(!deferTap)chooseThrough(kind,start,index);
+  drag={kind,start,end:index,touch,deferTap,pointerId:e.pointerId,px:e.clientX,py:e.clientY};
   if(drag.touch){
    const press=drag;
    clearTimeout(holdTimer);
@@ -841,10 +852,11 @@ function headerEvents(th,kind,index){
  th.onpointerenter=e=>{
   if(drag?.kind!==kind||!(e.buttons&1)||drag.end===index)return;
   clearTimeout(holdTimer);
+  drag.deferTap=false;
   drag.end=index;chooseThrough(kind,drag.start,index);
   th.scrollIntoView({block:'nearest',inline:'nearest'});
  };
- th.onclick=e=>{if(!e.detail)chooseAxis(kind,[index],index)};
+ th.onclick=e=>{if(!e.detail&&e.pointerType!=='touch'&&menu.hidden)chooseAxis(kind,[index],index)};
  th.oncontextmenu=e=>{
   e.preventDefault();
   if(e.pointerType==='touch'||drag?.touch)return;
