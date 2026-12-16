@@ -356,6 +356,9 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 #cropDialog #resetCrop{flex:none;font-size:14px;padding:0 4px;color:var(--accent,#6843c9)}
 #cropDialog button:disabled{opacity:.35;cursor:default}
 #cropBox{position:absolute;outline:2px solid #7850ef;box-shadow:0 0 0 100vmax #19132b91;pointer-events:none}
+#cropBox span{position:absolute;inset-block:0;background:repeating-linear-gradient(135deg,#7850ef55 0 3px,#7850ef18 3px 7px)}
+#cropEmpty:not([hidden]){display:flex;align-items:center;gap:7px;min-height:40px;font-size:14px}
+#cropEmpty input{width:19px;height:19px;margin:0;accent-color:var(--accent,#6843c9)}
 #cropFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
 #cropFields div{display:flex;align-items:center;font-size:14px;gap:4px}
 #cropDialog #cropFields button{padding:0;font-size:14px;border-radius:10px;background:var(--inset,#f4f1fb);color:var(--accent,#6843c9);touch-action:manipulation}
@@ -377,6 +380,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
   <div data-edge="1">左侧列<button aria-label="左侧多留一列">+1</button><button aria-label="左侧少留一列">−1</button></div>
   <div data-edge="3">右侧列<button aria-label="右侧多留一列">+1</button><button aria-label="右侧少留一列">−1</button></div>
  </div>
+ <label id="cropEmpty" hidden><input type="checkbox" id="omitEmpty" checked><span id="cropEmptyText"></span></label>
  <footer><button id="skipCrop">保留全部</button><button class="primary" id="applyCrop">确认裁剪</button></footer>
 </dialog>
 <dialog id="mergeDialog" aria-labelledby="mergeTitle" aria-describedby="mergeHint">
@@ -1821,6 +1825,23 @@ function suggestCrop(table,xs){
 }
 const cropDialog=$('cropDialog'),cropEdges=[...$('cropFields').children];
 let cropBounds,initialCrop;
+// 只检查紫框内两列内容之间的空列，不让表头、页脚或列宽影响判断。
+function emptyColumns([top,left,bottom,right]){
+ const empty=new Set();
+ let previous=-1;
+ for(let x=left;x<=right;x++){
+  let used=false;
+  for(let y=top;y<=bottom;y++){
+   const cell=rows[y][x];
+   if(cell.text.trim()||cell.color){used=true;break}
+  }
+  if(!used)continue;
+  if(previous>=0)for(let i=previous+1;i<x;i++)empty.add(i);
+  previous=x;
+ }
+ return empty;
+}
+$('omitEmpty').onchange=updateCrop;
 function updateCrop(){
  const [top,left,bottom,right]=cropBounds;
  const {xs,ys,W,H}=geometry;
@@ -1828,7 +1849,18 @@ function updateCrop(){
   left:100*xs[left][0]/W+'%',right:100*(1-xs[right][1]/W)+'%',
   top:100*ys[top][0]/H+'%',bottom:100*(1-ys[bottom][1]/H)+'%'
  });
- $('cropSize').textContent=(bottom-top+1)+' 行 × '+(right-left+1)+' 列';
+ const empty=emptyColumns(cropBounds);
+ $('cropEmpty').hidden=!empty.size;
+ $('cropEmptyText').textContent='去掉框内的 '+empty.size+' 个空列';
+ const omitted=$('omitEmpty').checked?empty:new Set();
+ const width=xs[right][1]-xs[left][0];
+ $('cropBox').replaceChildren(...Array.from(omitted,x=>{
+  const mark=document.createElement('span');
+  mark.style.left=100*(xs[x][0]-xs[left][0])/width+'%';
+  mark.style.width=100*(xs[x][1]-xs[x][0])/width+'%';
+  return mark;
+ }));
+ $('cropSize').textContent=(bottom-top+1)+' 行 × '+(right-left+1-omitted.size)+' 列';
  for(const group of cropEdges){
   const i=Number(group.dataset.edge);
   const limit=(i%2?xs:ys).length-1;
@@ -1836,7 +1868,7 @@ function updateCrop(){
   group.children[1].disabled=cropBounds[i]===cropBounds[(i+2)%4];
  }
  $('resetCrop').disabled=cropBounds.every((value,i)=>value===initialCrop[i]);
- $('applyCrop').disabled=!top&&!left&&bottom===ys.length-1&&right===xs.length-1;
+ $('applyCrop').disabled=!omitted.size&&!top&&!left&&bottom===ys.length-1&&right===xs.length-1;
 }
 for(const group of cropEdges){
  const i=Number(group.dataset.edge);
@@ -1867,6 +1899,7 @@ function zoomCrop(large){
 $('zoomCrop').onclick=()=>zoomCrop(!$('cropPreview').classList.contains('large'));
 function previewCrop(bounds){
  $('cropImage').src=url;
+ $('omitEmpty').checked=true;
  initialCrop=bounds.slice();
  cropBounds=bounds.slice();
  updateCrop();cropDialog.showModal();zoomCrop(false);cropDialog.scrollTop=0;
@@ -1875,8 +1908,9 @@ $('openCrop').onclick=()=>previewCrop(suggestCrop(rows,geometry.xs)||[0,0,rows.l
 $('skipCrop').onclick=()=>cropDialog.close();
 $('applyCrop').onclick=()=>{
  const [top,left,bottom,right]=cropBounds;
+ const omitted=$('omitEmpty').checked?emptyColumns(cropBounds):new Set();
  remember();
- rows=rows.slice(top,bottom+1).map(row=>row.slice(left,right+1));
+ rows=rows.slice(top,bottom+1).map(row=>row.filter((_,x)=>x>=left&&x<=right&&!omitted.has(x)));
  palette=colorGroups(rows.map(row=>row.filter(cell=>!cell.manual)));
  canCrop=false;r=c=0;selection='cell';range=[0,0,0,0];picked=null;
  cropDialog.close();render();$('grid').parentElement.scrollTo(0,0);
@@ -1902,7 +1936,9 @@ async function scan(file){
   $('name').textContent=source;render();
   preview.hidden=true;URL.revokeObjectURL(preview.src);preview.removeAttribute('src');
   const bounds=suggestCrop(result,geometry.xs);
+  const full=[0,0,rows.length-1,rows[0].length-1];
   if(bounds)previewCrop(bounds);
+  else if(emptyColumns(full).size)previewCrop(full);
  }catch(e){$('message').textContent=e.name==='InvalidStateError'?'无法读取图片，请选择有效的 PNG 或 JPG 文件。':e.message}
  finally{
   busy=false;btn.disabled=false;btn.innerHTML=old;$('prompt').innerHTML=preview.hidden?defaultPrompt:'图片已收到，表格识别失败';
