@@ -127,11 +127,13 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 #tableName{width:clamp(112px,14vw,190px);border:none;outline:none;font-size:13px;color:#29243b}
 #work .top{flex-wrap:wrap}
 @media(max-width:600px){.fileName{order:-1;width:100%}#tableName{flex:1}}
-#grid td.warn{position:relative;box-shadow:inset 0 0 0 2px #eb741d}
-#grid td.warn::before,#reviewNext::before{content:"!";display:grid;place-items:center;width:16px;height:16px;color:#fff;background:#ce5009;font:bold 13px/1 Arial;border-radius:50%;pointer-events:none}
-#grid td.warn::before{position:absolute;right:3px;top:3px;box-shadow:0 0 0 1px white}
+#grid td.warn{--marker:#dfa100;position:relative;box-shadow:inset 0 0 0 2px var(--marker)}
+#grid td.warn::before{content:"";position:absolute;right:3px;top:3px;width:16px;height:16px;pointer-events:none;background:#ffca36;clip-path:polygon(50% 0,100% 95%,0 95%);filter:drop-shadow(0 0 1px #633800)}
+#grid td.warn.unread{--marker:#d73530}
+#grid td.warn.unread::before{content:"!";display:grid;place-items:center;color:white;background:var(--marker);font:bold 13px/1 Arial;border-radius:50%;clip-path:none;box-shadow:0 0 0 1px white;filter:none}
 #grid td.warn :is(.cellText,textarea){padding-top:18px}
-#grid td.warn.selected{box-shadow:inset 0 0 0 4px #ffab56}
+#grid td.warn.selected{box-shadow:inset 0 0 0 3px var(--marker)}
+#reviewNext .missingCount{color:#bd231f}
 #reviewNext{white-space:nowrap;gap:6px;margin-left:10px;padding:5px 9px;background:#fff0db;color:#9e3d00;border:1px solid #ffc080;border-radius:20px;font-size:13px}
 #reviewNext:hover{background:#ffe3bf}
 #reviewDone{font-size:13px;white-space:nowrap;padding:6px 10px;margin-left:5px;border-radius:18px;color:var(--accent,#5544cb);background:var(--tint,#eee9ff)}
@@ -216,7 +218,8 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  .bar:has(#reviewNext) small{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
  #position{margin:0;padding-right:6px;border-color:var(--line);font-weight:600;color:var(--accent)}
  #reviewNext,#reviewNext:hover{margin:0;min-height:44px;background:transparent;color:var(--warning);border:0;padding:0 3px}
- #reviewNext::before,#grid td.warn::before{background:#ad4000}
+ @media(prefers-color-scheme:dark){#reviewNext .missingCount{color:#ff918b}}
+ @media(max-width:420px){.bar:has(#reviewNext .missingCount + span) strong{display:none}}
  #reviewNext::after{content:"↓"}
  #reviewDone{margin:0;padding:0 6px;min-height:44px;background:transparent}
  .bar:has(#reviewDone:not([hidden])){min-height:46px}
@@ -303,7 +306,8 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  #grid th{min-width:0}
  #grid tbody tr{height:44px}
  #grid td.warn :is(.cellText,textarea){padding-top:14px}
- #grid td.warn::before{width:12px;height:12px;font-size:10px;right:1px;top:1px}
+ #grid td.warn::before{width:12px;height:12px;right:1px;top:1px}
+ #grid td.warn.unread::before{font-size:10px}
  #work .layout:has(.picture.collapsed) .scroll:not(.picture){height:clamp(240px,calc(100dvh - 210px),850px)}
 }
 @media(pointer:coarse) and (min-width:761px) and (max-height:540px){
@@ -483,7 +487,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 <p role="status" id="message"></p></main>
 <dialog id="guide" aria-labelledby="guideTitle"><h2 id="guideTitle">使用说明</h2><ol>
  <li>选择或粘贴作业图片。回合编号可以写成 1、1回合、第1回合或第一回合。核对紫框后确认裁剪，或保留全部。长图可放大查看，调整末行时会跳到框底。</li>
- <li>点「待核对」跳到带问号的格子。<span class="mobileOnly">轻点选格，再点编辑。选格后直接点 ↑、↓、A 或圈，可替换第一个问号。</span><span class="desktopOnly">可以直接输入数字、A、↑、↓ 或圈。</span></li>
+ <li>黄色三角表示已有识别结果需要核对，红色「!」表示整格未识别出有效字符。点顶部数量逐格查看，内容正确时点「已核对」。<span class="mobileOnly">轻点选格，再点编辑。选格后直接点 ↑、↓、A 或圈，可替换第一个问号。</span><span class="desktopOnly">可以直接输入数字、A、↑、↓ 或圈。</span></li>
  <li><span class="mobileOnly">拖动选区左上角或右下角的紫色手柄调整范围。点「多选」可逐格点选，再点一次取消该格，选好后点色块一起填色。</span><span class="desktopOnly">拖动选择范围后可以合并单元格或填色。</span>拖动行号或列字母可多选，长按或右键可增删行列。</li>
  <li>点图片中识别出的色块，可给选区填上相同的底色。开启「合并相近底色」后，色板会显示归一后的颜色。</li>
  <li>可撤销最近 50 次修改。下载 Excel 时会保留整格标色，去掉交替底纹。</li>
@@ -1565,6 +1569,14 @@ menu.onkeydown=e=>{
   items[(items.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus();
  }
 };
+function flagReview(td,cell){
+ const pending=!cell.confirmed&&(!!cell.review||cell.text.includes('?'));
+ const unread=pending&&!cell.text.replaceAll('?','').trim();
+ td.classList.toggle('warn',pending);
+ td.classList.toggle('unread',unread);
+ if(pending)td.title=unread?'未识别出内容，请对照原图补录':'已识别部分或全部内容，请对照原图核对';
+ else td.removeAttribute('title');
+}
 function selectedWarning(){
  if(selection!=='cell'||selectedCells.size!==1)return null;
  const td=selectedCells.values().next().value;
@@ -1579,7 +1591,19 @@ function stats(){
  $('reviewNext').hidden=!count;
  $('reviewDone').hidden=!count;
  updateReviewButton();
- $('reviewNext').textContent=count+' 格待核对';
+ const missing=$('grid').querySelectorAll('td.unread').length;
+ const next=$('reviewNext');
+ next.replaceChildren();
+ if(missing){
+  const badge=document.createElement('span');
+  badge.className='missingCount';badge.textContent=missing+' 未识别';
+  next.append(badge);
+ }
+ if(count>missing){
+  const badge=document.createElement('span');
+  badge.textContent=(count-missing)+' 待核对';
+  next.append(badge);
+ }
  historyButtons();
 }
 $('reviewDone').onclick=()=>{
@@ -1588,7 +1612,7 @@ $('reviewDone').onclick=()=>{
  const [y,x]=td.rect;
  remember();
  rows[y][x].confirmed=true;
- td.classList.remove('warn');
+ flagReview(td,rows[y][x]);
  stats();
  if(!$('reviewNext').hidden)nextWarning(false);
 };
@@ -1818,7 +1842,7 @@ function render(){
    }
    cellEvents(td,f,y,x);
    if(cell.color)setBackground(td,fillColor(cell));
-   td.classList.toggle('warn',!cell.confirmed&&(!!cell.review||cell.text.includes('?')));
+   flagReview(td,cell);
    f.value=cell.text;f.maxLength=512;f.autocomplete='off';
    f.setAttribute('aria-label','第'+(y+1)+'行第'+(x+1)+'列');
    f.onfocus=()=>{if(multiMode)setMultiMode(false);selectCell(y,x)};
@@ -1840,7 +1864,7 @@ function render(){
     showCellText(view,cell.text);
     f.setSelectionRange(caret,caret);
     recorded=false;
-    td.classList.toggle('warn',cell.text.includes('?'));
+    flagReview(td,cell);
     f.scrollIntoView({block:'nearest',inline:'nearest'});
     stats();
    };
@@ -1850,7 +1874,7 @@ function render(){
     delete cell.review;
     cell.text=clean(f.value);
     view.textContent=f.value;
-    td.classList.toggle('warn',cell.text.includes('?'));stats();
+    flagReview(td,cell);stats();
    };
    f.onblur=()=>{f.value=cell.text;showCellText(view,cell.text);recorded=false};
    f.onkeydown=e=>{
