@@ -39,7 +39,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 #presets button:last-child:after{content:"";position:absolute;width:21px;height:2px;transform:rotate(-45deg);background:#d66779;border-radius:2px}
 #imageColors{flex-wrap:wrap;gap:3px;max-height:100px;overflow:auto}
 #imageColors small{font-size:12px;margin-right:4px}
-#editbar #imageColors button{display:flex;align-items:center;gap:6px;padding:4px 6px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--secondary,#635b79)}
+#editbar #imageColors button{width:30px;height:30px;padding:0}
 #fastFills{display:none}
 #imageColors button::before,#fastFills button::before{content:"";width:22px;height:22px;border-radius:50%;background:var(--fill);box-shadow:inset 0 0 0 1px #0002}
 #imageColors button[aria-pressed=true]::before,#fastFills button[aria-pressed=true]::before{content:"✓";display:grid;place-items:center;color:var(--check);outline:2px solid var(--accent,#6843c9);outline-offset:1px}
@@ -233,9 +233,10 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  #fillBtn::before{content:"";width:18px;height:18px;border-radius:50%;background:var(--sample,conic-gradient(#f3a2c6,#ffda7b,#99d8a9,#85c1ff,#f3a2c6));box-shadow:inset 0 0 0 1px #0002}
  #editbar #paint{display:none;position:absolute;z-index:5;right:6px;top:100%;padding:6px;gap:4px;width:242px;border:1px solid var(--line);background:var(--surface);border-radius:18px;box-shadow:0 6px 22px #0002}
  #fillBtn[aria-expanded=true]+#paint{display:flex}
- #imageColors{width:100%;gap:0;max-height:158px;border-bottom:1px solid var(--line);overscroll-behavior:contain}
+ #imageColors{width:100%;gap:0 2px;max-height:158px;border-bottom:1px solid var(--line);overscroll-behavior:contain}
  #imageColors small{width:100%;margin:0;padding:4px 7px}
- #editbar #imageColors button{width:50%;height:44px;font-size:13px;justify-content:flex-start}
+ #editbar #imageColors button{width:44px;height:44px}
+ #imageColors button::before{width:30px;height:30px}
  #presets{gap:2px}
  #presets button{width:44px;height:44px;border:7px solid var(--surface);box-shadow:inset 0 0 0 1px #0002}
  #presets button:hover{outline:none}
@@ -1031,10 +1032,8 @@ function buildImageColors(){
   btn.type='button';btn.dataset.fill=color;
   btn.style.setProperty('--fill','#'+color);
   btn.style.setProperty('--check',textColor(color));
-  btn.title='使用图片底色 #'+color;
-  btn.setAttribute('aria-label',btn.title);
+  btn.setAttribute('aria-label','使用图片底色 '+list.childElementCount);
   if(fast.childElementCount<2)fast.append(btn.cloneNode());
-  btn.textContent='#'+color;
   list.append(btn);
  }
  list.scrollTop=0;
