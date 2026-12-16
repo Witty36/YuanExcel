@@ -689,6 +689,36 @@ function splitBands(gray,W,ys){
  }
  return output;
 }
+const actionText=text=>/^(?:\d*[A↑↓圈])+$/.test(text);
+function roundNumber(text){
+ const match=/^(?:第?(\d{1,4})回合|回合(\d{1,4})|(\d{1,4}))$/.exec(text);
+ return match?Number(match[1]??match[2]??match[3]):null;
+}
+// 带“回合”的编号可直接定位。只有纯数字时，要求序列递增且同行有动作。
+function roundColumns(table,activity,strong=null){
+ const labeled=new Set(),numeric=new Set();
+ for(let x=0;x<table[0].length;x++){
+  let previous=null,start=0,steps=0,actions=0;
+  for(let y=0;y<table.length;y++){
+   const text=table[y][x].text,n=roundNumber(text);
+   if(n===null)continue;
+   if(text.includes('回合')){
+    labeled.add(x);
+    if(strong)strong[y]=true;
+   }
+   if(previous===null||n<previous||n>previous+1){
+    start=y;steps=actions=0;
+   }else if(n>previous)steps++;
+   previous=n;
+   if(activity[y])actions++;
+   if(steps>=2&&actions>=2&&steps*2>=y-start){
+    numeric.add(x);
+    if(strong)strong[start]=strong[y]=true;
+   }
+  }
+ }
+ return labeled.size?labeled:numeric;
+}
 function identify(data,W,H){
  loadFeatures();
  const g=new Uint8Array(W*H);
@@ -697,6 +727,14 @@ function identify(data,W,H){
  if(xs.length===1&&ys.length===1)throw Error('未发现表格内部网格，请检查图片。');
  if(xs.length*ys.length>15000||xs.length>256)throw Error('检测到过多网格，请检查图片。');
  const cells=ys.map(([top,bottom])=>xs.map(([left,right])=>readCell(g,data,W,left,top,right-left,bottom-top)));
+ const rounds=roundColumns(cells,cells.map(row=>row.some(cell=>actionText(cell.text))));
+ // 用原始背景采样，避免斑马纹已被局部去除时，别的行仍残留相同底色。
+ const backgrounds=[];
+ for(const row of cells)for(const x of rounds){
+  const cell=row[x];
+  if(roundNumber(cell.text)===null||backgrounds.some(color=>close(color,cell.bg)))continue;
+  backgrounds.push(cell.bg);
+ }
  const rows=cells.map(row=>mode(row.map(a=>a.bg)));
  const cols=cells[0].map((_,c)=>mode(cells.map(row=>row[c].bg)));
  const result=cells.map((row,r)=>{
@@ -705,7 +743,9 @@ function identify(data,W,H){
   return row.map(({text,bg,solid,highlight},c)=>{
    const fixed=rows.length>=3&&cols[c].count>=.8*rows.length&&close(cols[c].color,bg);
    const mark=solid&&!fixed&&!(band&&close(rows[r].color,bg))&&Math.min(...bg)<244;
+   if(rounds.has(c))return {text,color:''};
    const fill=highlight||(mark?bg:null);
+   if(fill&&backgrounds.some(color=>close(color,fill)))return {text,color:''};
    return {text,color:fill?fill.map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase():''};
   });
  });
@@ -1392,37 +1432,20 @@ $('save').onclick=()=>{
 // 每张图独立统计完整动作串。零散符号（例如页脚说明）不能单独确定边界。
 function suggestCrop(table,xs){
  const height=table.length,width=table[0].length;
- const action=text=>/^(?:\d*[A↑↓圈])+$/.test(text);
- const number=text=>/^\d{1,4}$/.test(text)?Number(text):null;
- const hits=table.map(row=>row.map(cell=>action(cell.text)));
+ const hits=table.map(row=>row.map(cell=>actionText(cell.text)));
  const counts=hits.map(row=>row.filter(Boolean).length);
  const support=table[0].map((_,x)=>hits.reduce((n,row)=>n+Number(row[x]),0));
  const recurrent=support.map((n,x)=>n>=2?x:-1).filter(x=>x>=0);
  if(!recurrent.length)return null;
  const strong=hits.map((row,y)=>counts[y]>=2&&recurrent.some(x=>row[x]));
  // 可选的回合列可以出现在任意位置，也可以缺失、重复或从中途开始。
- const numbered=new Set();
- for(let x=0;x<width;x++){
-  let previous=null,start=0,steps=0,activity=0;
-  for(let y=0;y<height;y++){
-   const n=number(table[y][x].text);
-   if(n===null)continue;
-   if(previous===null||n<previous||n>previous+1){
-    start=y;steps=activity=0;
-   }else if(n>previous)steps++;
-   previous=n;
-   if(counts[y])activity++;
-   if(steps>=2&&activity>=2&&steps*2>=y-start){
-    numbered.add(x);strong[start]=strong[y]=true;
-   }
-  }
- }
+ const numbered=roundColumns(table,counts,strong);
  const first=strong.indexOf(true),last=strong.lastIndexOf(true);
  if(first<0||last-first<2||strong.filter(Boolean).length<3)return null;
  let top=first,bottom=last;
  // 有效区中间的空回合、合并格和识别不完整的行列始终保留。
  const body=table.slice(top,bottom+1);
- const active=table[0].map((_,x)=>body.some(row=>action(row[x].text)));
+ const active=table[0].map((_,x)=>body.some(row=>actionText(row[x].text)));
  const widths=xs.flatMap(([l,r],x)=>active[x]?[r-l]:[]).sort((a,b)=>a-b);
  if(!widths.length)return null;
  const typical=widths[Math.floor(widths.length/2)];
@@ -1439,7 +1462,7 @@ function suggestCrop(table,xs){
  while(right>left&&margin(right))right--;
  // 保留相邻的稀疏动作行，即使回合号没有被成功读出。
  const continuation=y=>table[y].slice(left,right+1).some((cell,i)=>
-  active[left+i]&&action(cell.text)&&(!numbered.size||/\d/.test(cell.text)));
+  active[left+i]&&actionText(cell.text)&&(!numbered.size||/\d/.test(cell.text)));
  while(top>0&&continuation(top-1))top--;
  while(bottom+1<height&&continuation(bottom+1))bottom++;
  if(!numbered.size){
