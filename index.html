@@ -533,6 +533,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  <li>选择或粘贴作业图片。回合编号可以写成 1、1回合、第1回合或第一回合。核对紫框后确认裁剪，或保留全部。长图可放大查看，调整末行时会跳到框底。</li>
  <li>有问号的格子显示红色「!」，没有问号但识别存疑的格子显示黄色三角。点顶部数量逐格查看，内容正确时点「已核对」。<span class="mobileOnly">轻点选格，再点编辑。选格后直接点 ↑、↓、A 或圈，可替换第一个问号。</span><span class="desktopOnly">可以直接输入数字、A、↑、↓ 或圈。</span></li>
  <li><span class="mobileOnly">拖动选区左上角或右下角的紫色手柄调整范围。点「多选」可逐格点选，再点一次取消该格，选好后点色块一起填色。</span><span class="desktopOnly">拖动选择范围后可以合并单元格或填色。</span>拖动行号或列字母可多选，长按或右键可增删行列。</li>
+ <li>多选或框选后，点核对按钮可一次确认选中的疑问格，保留原文和底色。<span class="desktopOnly">也可按 Ctrl + Enter 确认，按 Ctrl + Z 整批撤销。</span></li>
  <li>点图片中识别出的色块，可给选区填上相同的底色。开启「合并相近底色」后，色板会显示归一后的颜色。</li>
  <li>可撤销最近 50 次修改。下载 Excel 时会保留整格标色，去掉交替底纹。</li>
 </ol><p>图片和编辑记录仅在当前浏览器中处理。关闭或刷新前请下载表格。</p><br><form method="dialog"><button class="primary">知道了</button></form></dialog>
@@ -1561,7 +1562,7 @@ function setMultiMode(active,refresh=true){
 }
 $('multiBtn').onclick=()=>setMultiMode(!multiMode);
 document.addEventListener('pointerdown',e=>{
- if(!multiMode||e.target.closest('#grid td,#multiBtn,#fastFills,#fillBtn,#paint'))return;
+ if(!multiMode||e.target.closest('#grid td,#multiBtn,#fastFills,#fillBtn,#paint,#reviewHere'))return;
  if(e.target.closest('button,#grid th,input'))setMultiMode(false);
 });
 document.addEventListener('keydown',e=>{
@@ -1761,21 +1762,24 @@ function flagReview(td,cell){
  if(pending)td.title=unread?'内容缺失，请对照原图补录':'识别结果有疑问，请对照原图核对';
  else td.removeAttribute('title');
 }
-function selectedWarning(){
- if(selection!=='cell'||selectedCells.size!==1)return null;
- const td=selectedCells.values().next().value;
- return td.classList.contains('warn')?td:null;
+function selectedWarnings(){
+ if(selection!=='cell')return [];
+ return Array.from(selectedCells).filter(td=>td.classList.contains('warn'));
 }
 const reviewDone=document.createElement('button');
 reviewDone.id='reviewDone';
 reviewDone.type='button';
 reviewDone.textContent='✓ 已核对';
-reviewDone.title='保留当前内容并跳到下一格，误点可撤销';
-reviewDone.onpointerdown=e=>e.stopPropagation();
+reviewDone.onpointerdown=e=>{if(!e.ctrlKey&&!e.metaKey)e.stopPropagation()};
 function updateReviewButton(){
- const td=selectedWarning();
+ const count=selectedWarnings().length;
+ const batch=multiMode||selectedCells.size>1;
+ const td=count?slots[r][c]:null;
+ reviewDone.textContent=batch?'核对 '+count+' 格':'✓ 已核对';
+ reviewDone.title=batch?'确认选中的 '+count+' 个疑问格（Ctrl + Enter），保留原文，可撤销':'保留当前内容并跳到下一格，误点可撤销';
+ $('reviewHere').textContent=batch?'核对选中 '+count+' 格':'✓ 已核对';
  $('reviewHere').disabled=!td;
- $('reviewHere').hidden=!td||multiMode;
+ $('reviewHere').hidden=!td;
  if(!td)reviewDone.remove();
  else if(reviewDone.parentElement!==td)td.append(reviewDone);
  const detail=$('sourceDetail');
@@ -1810,15 +1814,22 @@ function stats(){
  }
  historyButtons();
 }
-$('reviewHere').onclick=reviewDone.onclick=()=>{
- const td=selectedWarning();
- if(!td)return;
- const [y,x]=td.rect;
+function confirmSelectedWarnings(){
+ const pending=selectedWarnings();
+ if(!pending.length)return;
+ const batch=multiMode||selectedCells.size>1;
  remember();
- rows[y][x].confirmed=true;
- flagReview(td,rows[y][x]);
+ for(const td of pending){
+  const [y,x]=td.rect;
+  rows[y][x].confirmed=true;
+  flagReview(td,rows[y][x]);
+ }
  stats();
- if(!$('reviewNext').hidden)nextWarning(false);
+ if(!batch&&!$('reviewNext').hidden)nextWarning(false);
+}
+$('reviewHere').onclick=confirmSelectedWarnings;
+reviewDone.onclick=e=>{
+ if(!e.ctrlKey&&!e.metaKey)confirmSelectedWarnings();
 };
 $('reviewNext').onclick=()=>nextWarning(true);
 function nextWarning(edit){
@@ -2087,7 +2098,7 @@ function render(){
    };
    f.onblur=()=>{f.value=cell.text;showCellText(view,cell.text);recorded=false};
    f.onkeydown=e=>{
-    if(e.key==='Enter'&&!e.isComposing){e.preventDefault();r=Math.min(rows.length-1,rect[2]+1);focusCurrent()}
+    if(e.key==='Enter'&&!e.isComposing&&!e.ctrlKey&&!e.metaKey){e.preventDefault();r=Math.min(rows.length-1,rect[2]+1);focusCurrent()}
    };
    const editor=document.createElement('div');
    editor.className='cellEditor';
@@ -2192,6 +2203,11 @@ findDialog.onclose=()=>{findSelection=[]};
 document.addEventListener('keydown',e=>{
  if(e.target===$('tableName')||$('work').hidden||document.querySelector('dialog[open]')||e.isComposing||!(e.ctrlKey||e.metaKey))return;
  const key=e.key.toLowerCase();
+ if(key==='enter'&&!e.altKey&&!e.shiftKey&&selectedWarnings().length){
+  e.preventDefault();
+  if(!e.repeat)confirmSelectedWarnings();
+  return;
+ }
  if(key==='f'&&!e.altKey&&!e.shiftKey&&rows.length){
   e.preventDefault();openFind();return;
  }
@@ -2433,11 +2449,11 @@ function syncOriginal(){
   layer.replaceChildren();
   layer.hidden=true;
   if(!geometry||!photo.naturalWidth||!photo.complete||selection!=='cell'||!selectedCells.size)return;
-  if(selectedCells.size>1&&!picked)return;
+  if(selectedCells.size>1&&!picked&&detail.hidden)return;
   const {xs,ys,W,H}=geometry;
   const current=slots[r][c];
   let activeBox;
-  for(const td of selectedCells){
+  for(const td of picked?selectedCells:[current]){
    const [y,x]=td.rect,index=rows[y][x].sourceIndex;
    if(index==null){
     if(td===current&&!detail.hidden)detail.querySelector('span').textContent=address(y,x)+' 无原图';
