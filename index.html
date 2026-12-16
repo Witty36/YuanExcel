@@ -41,6 +41,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 #imageColors small{font-size:12px;margin-right:4px}
 #editbar #imageColors button{width:30px;height:30px;padding:0}
 #fastFills{display:none}
+#quickRow,.cellEditor{display:contents}
 #imageColors button::before,#fastFills button::before{content:"";width:22px;height:22px;border-radius:50%;background:var(--fill);box-shadow:inset 0 0 0 1px #0002}
 #imageColors button[aria-pressed=true]::before,#fastFills button[aria-pressed=true]::before{content:"✓";display:grid;place-items:center;color:var(--check);outline:2px solid var(--accent,#6843c9);outline-offset:1px}
 #editbar{gap:7px;padding:9px 10px}
@@ -216,18 +217,20 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  #togglePhoto{min-height:44px;gap:6px;padding:0 3px;font-size:.875rem}
  #togglePhoto::after{content:"";width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg) translateY(-2px)}
  #togglePhoto[aria-expanded=true]::after{transform:rotate(225deg) translate(-1px,-1px)}
- #editbar{display:grid;position:relative;grid-template-columns:repeat(3,1fr) minmax(52px,1.3fr) repeat(2,1fr);gap:0;padding:0 6px;--fill-width:60px}
+ .layout .panel:has(#editbar){overflow:clip}
+ #editbar{display:grid;position:sticky;top:calc(var(--visual-top,0px) - 44px);z-index:6;background:var(--surface);grid-template-columns:repeat(3,1fr) minmax(52px,1.3fr) repeat(2,1fr);gap:0;padding:0 6px}
  #editbar>button,#editbar #axisMenu,#editbar #multiBtn{display:inline-flex;background:none;color:var(--accent);margin:0;padding:0;height:44px;gap:4px;font-size:.875rem;white-space:nowrap}
  #editbar button:disabled{color:var(--secondary);opacity:.5}
  #editbar #multiBtn[aria-pressed="true"]{background:var(--tint);color:var(--accent)}
  #editbar #undo,#editbar #redo{margin:0}
- #editbar #quickKeys{grid-column:1/4;grid-row:2;display:flex;gap:0;border:0;padding:0;justify-self:start}
- #editbar #quickKeys button,#quickKeys button:hover:enabled{height:44px;width:44px;background:none;color:var(--secondary);font-size:.875rem;font-weight:500;padding:0}
+ #quickRow{grid-column:1/-1;grid-row:2;display:flex;align-items:center;min-width:0}
+ #editbar #quickKeys{display:flex;flex:0 1 148px;min-width:112px;gap:0;border:0;padding:0;margin-right:auto}
+ #editbar #quickKeys button,#quickKeys button:hover:enabled{height:44px;flex:1;min-width:0;width:auto;background:none;color:var(--secondary);font-size:.875rem;font-weight:500;padding:0}
  #editbar #quickKeys button:nth-child(-n+2){font-size:1.0625rem}
  #editbar #quickKeys button:disabled{opacity:.45}
- #editbar #fillBtn{grid-column:5/7;grid-row:2;gap:6px;justify-self:end;min-width:var(--fill-width)}
- #fastFills{display:flex;grid-column:1/-1;grid-row:2;justify-self:end;margin-right:var(--fill-width)}
- #editbar #fastFills button{width:44px;height:44px;padding:0}
+ #editbar #fillBtn{display:inline-flex;flex:none;gap:4px;min-width:50px;height:44px;padding:0;font-size:.875rem;white-space:nowrap}
+ #fastFills{display:flex;flex:0 0 auto;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 166px);max-height:88px;overflow-y:auto;overscroll-behavior:contain}
+ #editbar #fastFills button{flex:none;width:clamp(30px,8.6vw,40px);height:44px;padding:0}
  #fastFills:not(:empty)+#fillBtn::before{display:none}
  #fastFills:not(:empty)+#fillBtn::after{content:"▾";font-size:11px}
  #fillBtn::before{content:"";width:18px;height:18px;border-radius:50%;background:var(--sample,conic-gradient(#f3a2c6,#ffda7b,#99d8a9,#85c1ff,#f3a2c6));box-shadow:inset 0 0 0 1px #0002}
@@ -248,7 +251,10 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  #grid td{border-color:var(--line);color:var(--ink)}
  #grid td.selected{outline-color:#7763ed}
  #grid td{font-variant-numeric:tabular-nums}
- #grid textarea:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+ #grid .cellEditor:focus-within{display:block;position:relative}
+ #grid .cellText:empty::after{content:"\200b"}
+ #grid textarea:focus{appearance:none;border-radius:0}
+ #grid td:has(textarea:focus-visible){outline:2px solid var(--accent);outline-offset:-3px}
  #grid td.band{background-image:linear-gradient(#8874e633,#8874e633)}
  #grid .grip{display:grid;place-items:center;position:absolute;z-index:1;width:28px;height:28px;touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:nwse-resize}
  #grid .grip.start{top:-8px;left:-8px}
@@ -325,9 +331,6 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 }
 @media(max-width:760px),(pointer:coarse){
  header,#work,.layout .panel{container-type:inline-size}
- @container (max-width:335px){
-  #fastFills button:nth-child(2){display:none}
- }
  @container (max-width:18rem){
   nav{height:auto;min-height:56px;flex-wrap:wrap}
   nav .local{display:none}
@@ -337,10 +340,10 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
   #work .top h2{white-space:normal}
   .bar,.bar:has(#reviewNext){flex-wrap:wrap;padding-block:4px}
   #editbar{grid-template-columns:repeat(3,1fr)}
-  #editbar #quickKeys{grid-column:1/-1;grid-row:3}
-  #editbar #fastFills{grid-column:1/3;grid-row:4;margin-right:0}
-  #fastFills button:nth-child(2){display:inline-flex}
-  #editbar #fillBtn{grid-column:3;grid-row:4}
+  #editbar{top:calc(var(--visual-top,0px) - 88px)}
+  #quickRow{grid-row:3;flex-wrap:wrap}
+  #editbar #quickKeys{flex-basis:100%}
+  #editbar #fastFills{max-width:calc(100% - 54px);margin-left:auto}
  }
 }
 @media(prefers-reduced-motion:reduce){#drop{transition:none}.spin{animation:none}}
@@ -434,7 +437,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 <button id="merge" title="拖选或按住 Shift 点选范围" disabled>合并<span class="desktopOnly">单元格</span></button>
 <button id="split" disabled>拆分</button>
 <button id="axisMenu" aria-label="行列操作" aria-haspopup="menu" aria-controls="context">行列 ▾</button>
-<div id="quickKeys" role="group" aria-label="快捷插入">
+<div id="quickRow"><div id="quickKeys" role="group" aria-label="快捷插入">
 <button type="button" title="插入上箭头" aria-label="插入上箭头">↑</button>
 <button type="button" title="插入下箭头" aria-label="插入下箭头">↓</button>
 <button type="button" title="插入 A" aria-label="插入 A">A</button>
@@ -451,7 +454,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 <button data-fill="E3ECC5" style="--fill:#E3ECC5;--rim:#BCCAA1" title="填充绿色" aria-label="填充绿色"></button>
 <button data-fill="" title="清除底色" aria-label="清除底色"></button>
 </div>
-</div>
+</div></div>
 <button id="undo" title="撤销 (Ctrl + Z)" aria-label="撤销" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 4-5 5 5 5M3 9h12a5.5 5.5 0 0 1 0 11h-4"/></svg><span class="desktopOnly">撤销</span></button>
 <button id="redo" title="重做 (Ctrl + Y / Ctrl + Shift + Z)" aria-label="重做" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 4 5 5-5 5M21 9H9a5.5 5.5 0 0 0 0 11h4"/></svg><span class="desktopOnly">重做</span></button>
 </div><p id="rangeHint" role="status" hidden></p><div class="scroll"><table id="grid"></table></div>
@@ -1017,6 +1020,28 @@ function xlsx(rows,spans=[],name='表格'){
 }
 const $=id=>document.getElementById(id);
 const touchDevice=matchMedia('(pointer:coarse)');
+// iOS 键盘弹出时可视区域会在布局视口内移动，吸顶位置也要随之调整。
+const mobileEditor=matchMedia('(max-width:760px),(pointer:coarse)');
+function alignQuickRow(){
+ const top=mobileEditor.matches?Math.max(0,window.visualViewport?.offsetTop||0):0;
+ $('editbar').style.setProperty('--visual-top',top+'px');
+}
+function revealEditor(){
+ alignQuickRow();
+ requestAnimationFrame(()=>{
+  const field=document.activeElement;
+  if(!mobileEditor.matches||!field?.matches('#grid textarea'))return;
+  const rect=field.getBoundingClientRect(),vv=window.visualViewport;
+  const top=$('quickRow').getBoundingClientRect().bottom+4;
+  const bottom=(vv?vv.offsetTop+vv.height:window.innerHeight)-6;
+  if(rect.height>bottom-top)return;
+  if(rect.top<top)window.scrollBy(0,rect.top-top);
+  else if(rect.bottom>bottom)window.scrollBy(0,rect.bottom-bottom);
+ });
+}
+window.visualViewport?.addEventListener('scroll',alignQuickRow);
+window.visualViewport?.addEventListener('resize',revealEditor);
+$('grid').addEventListener('focusin',revealEditor);
 const defaultPrompt=$('prompt').innerHTML;
 let result=null,source,url,busy=false,rows=[],r=0,c=0;
 const historyStack=[],future=[];
@@ -1145,10 +1170,10 @@ function buildImageColors(){
   btn.style.setProperty('--fill','#'+color);
   btn.style.setProperty('--check',textColor(color));
   btn.setAttribute('aria-label','使用图片底色 '+list.childElementCount);
-  if(fast.childElementCount<2)fast.append(btn.cloneNode());
+  fast.append(btn.cloneNode());
   list.append(btn);
  }
- list.scrollTop=0;
+ list.scrollTop=fast.scrollTop=0;
 }
 function showPalette(open){fillBtn.setAttribute('aria-expanded',String(open))}
 fillBtn.onclick=()=>showPalette(fillBtn.getAttribute('aria-expanded')!=='true');
@@ -1689,7 +1714,9 @@ function render(){
    f.onkeydown=e=>{
     if(e.key==='Enter'&&!e.isComposing){e.preventDefault();r=Math.min(rows.length-1,rect[2]+1);focusCurrent()}
    };
-   td.append(view,f);
+   const editor=document.createElement('div');
+   editor.className='cellEditor';
+   editor.append(view,f);td.append(editor);
   });
  });
  selectCell(r,c,selection,range,picked);stats();updateColorCount();
