@@ -1193,17 +1193,22 @@ function fillColor(cell){
  if(cell.manual||!cell.color||!$('normalizeColors').checked)return cell.color;
  return palette.get(cell.color)||cell.color;
 }
-function updateColorCount(){
- const raw=new Set(),grouped=new Set(),shown=new Set();
+function refreshColors(){
+ const raw=new Set(),grouped=new Set(),shown=new Set(),counts=new Map();
+ let canNormalize=false;
  for(let i=0;i<rows.length;i++)for(let j=0;j<rows[i].length;j++){
   const cell=rows[i][j];
   if(!cell.color)continue;
   const [y,x]=slots[i][j].rect;
   if(y!==i||x!==j)continue;
-  raw.add(cell.color);shown.add(fillColor(cell));
-  grouped.add(cell.manual?cell.color:palette.get(cell.color)||cell.color);
+  const color=fillColor(cell),merged=cell.manual?cell.color:palette.get(cell.color)||cell.color;
+  raw.add(cell.color);shown.add(color);grouped.add(merged);
+  if(!cell.manual)counts.set(color,(counts.get(color)||0)+1);
+  if(merged!==cell.color)canNormalize=true;
  }
- $('colorOptions').hidden=palette.size===new Set(palette.values()).size;
+ buildImageColors(counts);
+ updatePaint(selectedCells);
+ $('colorOptions').hidden=!canNormalize;
  $('colorCount').textContent=$('normalizeColors').checked?
   '底色 '+raw.size+' 种 → '+shown.size+' 种':'原始底色 '+raw.size+' 种，合并后 '+grouped.size+' 种';
 }
@@ -1299,18 +1304,13 @@ function selectCell(y,x,kind='cell',target=null,indices=null){
 }
 const fillBtn=$('fillBtn');
 // 只从保留的识别格取色，排除已删除的边框、表头和备注。
-function buildImageColors(){
- const counts=new Map(),list=$('imageColors'),fast=$('fastFills');
- for(const row of rows)for(const cell of row){
-  if(cell.manual)continue;
-  const color=fillColor(cell);
-  if(color)counts.set(color,(counts.get(color)||0)+1);
- }
+function buildImageColors(counts){
+ const list=$('imageColors'),fast=$('fastFills');
  list.replaceChildren();fast.replaceChildren();showPalette(false);
  list.hidden=!counts.size;
  if(!counts.size)return;
  const title=document.createElement('small');
- title.textContent=$('normalizeColors').checked?'归一后的底色':'原图底色';
+ title.textContent='原图底色';
  list.append(title);
  for(const [color] of [...counts].sort((a,b)=>b[1]-a[1])){
   const btn=document.createElement('button');
@@ -1364,14 +1364,13 @@ function paintSelection(color){
  let saved=false;
  for(const td of chosen){
   const [i,j]=td.rect;
-  if(rows[i][j].color===color&&(rows[i][j].manual||!palette.has(color)||palette.get(color)===color))continue;
+  if(fillColor(rows[i][j])===color)continue;
   if(!saved){remember();saved=true}
   rows[i][j].color=color;
   rows[i][j].manual=true;
   setBackground(td,color);
  }
- updatePaint(chosen);
- updateColorCount();
+ if(saved)refreshColors();
 }
 $('editbar').addEventListener('click',e=>{
  const btn=e.target.closest('button[data-fill]');
@@ -1861,7 +1860,6 @@ function showCellText(view,text){
 function render(){
  stopDrag();if(multiMode)setMultiMode(false,false);
  $('openCrop').hidden=!canCrop||spans.length>0;
- buildImageColors();
  slots=rows.map(row=>Array(row.length));
  const origins=new Map(spans.map(s=>[s[0]*rows[0].length+s[1],s]));
  const table=$('grid');table.replaceChildren();
@@ -1937,7 +1935,7 @@ function render(){
    editor.append(view,f);td.append(editor);
   });
  });
- selectCell(r,c,selection,range,picked);stats();updateColorCount();
+ selectCell(r,c,selection,range,picked);stats();refreshColors();
 }
 function edit(axis,op){
  const rowAxis=axis==='row',del=op==='delete',ids=axisIndices(axis);
