@@ -855,6 +855,45 @@ function roundColumns(table,activity,strong=null){
  }
  return labeled.size?labeled:numeric;
 }
+// 表头的头像分隔线可能与正文网格错开。只合并正文中缺少一侧边线的窄空列。
+function reconcileColumns(gray,W,xs,ys,cells,read){
+ const actionRows=[];
+ cells.forEach((row,y)=>{
+  if(row.filter(cell=>actionText(cell.text)).length>=2)actionRows.push(y);
+ });
+ if(actionRows.length<3)return;
+ const widths=xs.flatMap(([l,r],x)=>actionRows.some(y=>actionText(cells[y][x].text))?[r-l]:[]).sort((a,b)=>a-b);
+ const typical=widths[Math.floor(widths.length/2)];
+ const first=actionRows[0],last=actionRows[actionRows.length-1];
+ function support(index){
+  const lo=xs[index-1][1],hi=xs[index][0];
+  let hits=0;
+  for(const y of actionRows){
+   const [top,end]=ys[y];
+   for(let x=lo;x<=hi;x++){
+    let dark=0;
+    for(let j=top;j<end;j++){
+     const base=j*W;
+     const bg=Math.min(gray[base+lo-2],gray[base+hi+2]);
+     if(bg-gray[base+x]>=4)dark++;
+    }
+    if(dark>=(end-top)*.7){hits++;break}
+   }
+  }
+  return hits/actionRows.length;
+ }
+ for(let x=xs.length-2;x>0;x--){
+  if(xs[x][1]-xs[x][0]>=typical*.55)continue;
+  if(cells.slice(first,last+1).some(row=>row[x].text||row[x].highlight))continue;
+  const left=support(x),right=support(x+1);
+  if(Math.max(left,right)<.6||Math.min(left,right)>.2)continue;
+  const i=left<right?x-1:x;
+  const merged=[xs[i][0],xs[i+1][1]];
+  if(merged[1]-merged[0]>typical*1.45)continue;
+  xs.splice(i,2,merged);
+  cells.forEach((row,y)=>row.splice(i,2,read(merged,ys[y])));
+ }
+}
 function identify(data,W,H){
  loadFeatures();
  const g=new Uint8Array(W*H);
@@ -862,7 +901,9 @@ function identify(data,W,H){
  const ys=splitBands(g,W,edges(g,H,W,W,1)),xs=edges(g,W,H,1,W,ys);
  if(xs.length===1&&ys.length===1)throw Error('未发现表格内部网格，请检查图片。');
  if(xs.length*ys.length>15000||xs.length>256)throw Error('检测到过多网格，请检查图片。');
- const cells=ys.map(([top,bottom])=>xs.map(([left,right])=>readCell(g,data,W,left,top,right-left,bottom-top)));
+ const read=([left,right],[top,bottom])=>readCell(g,data,W,left,top,right-left,bottom-top);
+ const cells=ys.map(band=>xs.map(col=>read(col,band)));
+ reconcileColumns(g,W,xs,ys,cells,read);
  confirmRoundLabels(cells);
  const rounds=roundColumns(cells,cells.map(row=>row.some(cell=>actionText(cell.text))));
  for(const row of cells)row.forEach((cell,x)=>{
