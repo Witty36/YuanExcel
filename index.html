@@ -6,12 +6,12 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#faf9fd;color:#2a2243;font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
 button,input{font:inherit;color:inherit}button{cursor:pointer;border:none;background:none;display:inline-flex;align-items:center;justify-content:center;gap:9px;font-weight:600;padding:8px 14px;border-radius:10px}button:hover{background:#ece6fc}button:disabled{opacity:.55;cursor:wait}button:focus-visible{outline:3px solid #b8a1f9}svg{vertical-align:middle}header{background:white;border-bottom:1px solid #e7e2f1}
-nav,.row,.brand,.local{display:flex;align-items:center;gap:12px}nav,.row{justify-content:space-between}nav{max-width:1190px;margin:auto;height:58px;padding:0 30px}
+nav,.row,.brand{display:flex;align-items:center;gap:12px}nav,.row{justify-content:space-between}nav{max-width:1190px;margin:auto;height:58px;padding:0 30px}
 .brand{gap:9px;font-size:17px;line-height:1.25;font-weight:750}
 .brand small{display:block;font-size:11px;font-weight:400;color:#796e91;margin-top:2px}
 #help{font-size:13px;gap:6px;padding:5px 10px;border-radius:8px}
 #help svg{width:15px;height:15px}
-.local{font-size:12px;color:#635b79;gap:6px}.local:before{content:"";background:#8058e7;border:4px solid #ece6fc;border-radius:50%;width:8px;height:8px}
+
 main{max-width:1170px;margin:0 auto;padding:0 28px 42px}#home{max-width:840px;margin:auto;text-align:center;padding-top:clamp(38px,8vh,90px)}h1,h2,h3,p{margin:0}p,small{color:#635b79}.panel,dialog{background:#fff;border:1px solid #e7e2f1;border-radius:20px;box-shadow:0 8px 24px #47218a06,0 2px 5px #47218a03}
 #pad{padding:15px}#drop{padding:40px 12px;border:2px dashed #d7c7ff;border-radius:13px;background:#fcfaff;display:flex;flex-direction:column;align-items:center;gap:9px;transition:.2s}#drop.over{border-color:#8058e7;background:#d7c7ff}#drop h2{font-size:20px}#drop small{font-size:13px}.primary{background:#8058e7;color:white;padding:12px 23px;box-shadow:0 3px 5px #48279115}.primary:hover{background:#6843c9}#choose{margin:13px 0 7px;min-width:166px}.hint{margin:20px 0;display:flex;align-items:center;justify-content:center;gap:8px;color:#635b79;font-size:13px}kbd{border:1px solid #e7e2f1;background:white;border-radius:5px;padding:2px 7px;box-shadow:0 1px #e7e2f1}#message{color:#a5491d;text-align:center;margin:12px auto;overflow-wrap:anywhere}
 #work{padding-top:18px}
@@ -20,7 +20,7 @@ main{max-width:1170px;margin:0 auto;padding:0 28px 42px}#home{max-width:840px;ma
 .tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #work .tools button{font-size:13px;height:36px;padding:6px 12px;border-radius:8px}.outline{border:1px solid #e7e2f1;background:white}.layout{display:grid;grid-template-columns:minmax(0, 36fr) minmax(0,64fr);gap:18px;margin-top:14px}.layout .panel{overflow:hidden;border-radius:15px}.bar{height:58px;border-bottom:1px solid #e7e2f1;padding:0 18px}.bar strong{white-space:nowrap}.scroll{height:clamp(370px,59vh,790px);overflow:auto}.picture{background:#f4f1fb;padding:14px;text-align:center}#photo{width:100%;cursor:zoom-in}#photo.large{width:180%;cursor:zoom-out}#name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;max-width:min(345px,100%);margin-top:2px}
 table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;color:#2a2243}td,th{border-bottom:1px solid #e7e2f1;border-right:1px solid #e7e2f1;padding:0}th{position:sticky;top:0;background:#f4f1fb;color:#635b79;font-size:13px;height:33px;font-weight:500}td input{display:block;border:0;text-align:center;background:transparent;width:100%;min-width:76px;height:47px;padding:3px}td input:focus{outline:2px solid #8058e7;outline-offset:-2px}td.warn{box-shadow:inset 0 0 0 2px #eb942e}.caption{color:#635b79;font-size:13px;margin-top:12px}dialog{padding:28px;width:min(450px,92%);color:inherit}dialog::backdrop{background:#29174e50}li{margin:12px 0}ol{padding-left:22px}.spin{display:inline-block;width:17px;height:17px;border:2px solid #ffffff60;border-top-color:white;border-radius:100%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
-[hidden]{display:none!important}@media(max-width:760px){main,nav{padding-left:15px;padding-right:15px}.layout{grid-template-columns:1fr}.scroll.picture{height:235px}.scroll{height:45vh}.top{flex-direction:column;align-items:flex-start}.tools button{padding:9px 10px}.local{font-size:12px}nav .row{gap:4px}#drop{padding:26px 6px}.hint{flex-wrap:wrap}.bar{padding:0 12px}}
+[hidden]{display:none!important}@media(max-width:760px){main,nav{padding-left:15px;padding-right:15px}.layout{grid-template-columns:1fr}.scroll.picture{height:235px}.scroll{height:45vh}.top{flex-direction:column;align-items:flex-start}.tools button{padding:9px 10px}nav .row{gap:4px}#drop{padding:26px 6px}.hint{flex-wrap:wrap}.bar{padding:0 12px}}
 #editbar{display:flex;align-items:center;gap:8px;padding:10px 12px;flex-wrap:wrap;border-bottom:1px solid #e7e2f1}
 #editbar button{padding:6px 9px;font-size:13px;border-radius:0;font-weight:500}
 #editbar button:disabled{cursor:not-allowed;opacity:.42}
@@ -159,7 +159,6 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  #help{padding:5px;font-size:12px}#work .top{gap:9px}
  #work .tools button{padding:5px 9px}
 }
-@media(max-width:380px){nav .local{display:none}}
 #colorOptions{display:flex;align-items:center;flex-wrap:wrap;gap:6px 15px;padding:9px 14px;font-size:13px;color:#635b79;border-top:1px solid #e7e2f1}
 #colorOptions label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 #colorOptions input{accent-color:#8058e7;margin:0}
@@ -187,8 +186,8 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  .brand{font-size:1.125rem;letter-spacing:-.02em}
  .brand small{display:none}
  .brand svg{width:28px;height:28px}
- .local,.caption,small,p,.fileName,#position,#colorOptions,#mergeArea,#mergeHint,.comparison section{color:var(--secondary)}
- .local:before{background:var(--accent);border:0;width:6px;height:6px}
+ .caption,small,p,.fileName,#position,#colorOptions,#mergeArea,#mergeHint,.comparison section{color:var(--secondary)}
+ 
  #help,#work .tools button,#mergeDialog button{font-size:.875rem;min-height:44px;min-width:44px}
  button{color:var(--accent);font-weight:550}
  button:hover{background:transparent}
@@ -363,7 +362,6 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  header,#work,.layout .panel{container-type:inline-size}
  @container (max-width:18rem){
   nav{height:auto;min-height:56px;flex-wrap:wrap}
-  nav .local{display:none}
   #work .top{display:grid;grid-template-columns:1fr 1fr;gap:4px}
   #work .top>div:first-child,#work .fileName,#work #save{grid-column:1/-1}
   #work .tools{display:contents}
@@ -463,7 +461,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 </dialog>
 <div id="context" role="menu" aria-label="行列操作" hidden></div>
 <header><nav><div class="brand"><svg width="30" height="30" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#8058e7"/><path fill="#fff" d="M7 8h22v5H7zm0 8h8v12H7zm11 0h11v5H18z"/><path fill="#d7c7ff" d="M18 24h11v4H18z"/></svg><div>鸢作业簿<small>如鸢 / 代号鸢 · 作业图片转表格</small></div></div>
-<div class="row"><span class="local">离线版</span><button id="help"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="9"/><path d="M7.5 7a2.5 2.5 0 1 1 4 2c-1 .7-1.5 1-1.5 2.7M10 14v1"/></svg>使用说明</button></div></nav></header>
+<div class="row"><button id="help"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="9"/><path d="M7.5 7a2.5 2.5 0 1 1 4 2c-1 .7-1.5 1-1.5 2.7M10 14v1"/></svg>使用说明</button></div></nav></header>
 <main><input id="file" type="file" accept=".png,.jpg,.jpeg,image/jpeg,image/png" hidden>
 <section id="home" aria-label="上传作业图片">
 <div id="pad" class="panel"><div id="drop">
