@@ -365,14 +365,14 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 </style></head><body>
 <dialog id="cropDialog" aria-labelledby="cropTitle" aria-describedby="cropNote">
  <div class="row"><h2 id="cropTitle">确认保留范围</h2><strong id="cropSize" aria-live="polite"></strong></div>
- <p id="cropNote">只保留紫框内的内容，裁剪后可撤销。</p>
+ <p id="cropNote">只保留紫框内的内容。框选有误时，可在下方调整四条边。</p>
  <div id="cropScroll"><div id="cropPreview"><img id="cropImage" alt="原图上的保留范围"><div id="cropBox"></div></div></div>
  <div class="row"><span id="cropRounds" aria-live="polite"><span id="cropRows"></span><span id="cropRemoved"></span></span><button id="zoomCrop" aria-controls="cropPreview" aria-pressed="false">放大预览</button></div>
  <div id="cropFields">
-  <label for="cropTop">首行</label><select id="cropTop"></select>
-  <label for="cropBottom">末行</label><select id="cropBottom"></select>
-  <label for="cropLeft">首列</label><select id="cropLeft"></select>
-  <label for="cropRight">末列</label><select id="cropRight"></select>
+  <label for="cropTop">上边</label><select id="cropTop"></select>
+  <label for="cropBottom">下边</label><select id="cropBottom"></select>
+  <label for="cropLeft">左边</label><select id="cropLeft"></select>
+  <label for="cropRight">右边</label><select id="cropRight"></select>
  </div>
  <footer><button id="skipCrop">保留全部</button><button class="primary" id="applyCrop">确认裁剪</button></footer>
 </dialog>
@@ -1733,6 +1733,15 @@ function suggestCrop(table,xs){
  return [top,left,bottom,right];
 }
 const cropDialog=$('cropDialog'),cropFields=['cropTop','cropLeft','cropBottom','cropRight'].map($);
+function cropHint(text){
+ const chars=Array.from(text||'');
+ return chars.length?'·'+chars.slice(0,2).join('')+(chars.length>2?'…':''):'';
+}
+function setCropLabel(axis,j,label){
+ for(const field of [cropFields[axis],cropFields[axis+2]]){
+  if(field.options[j].text!==label)field.options[j].text=label;
+ }
+}
 function updateCrop(){
  const [top,left,bottom,right]=cropFields.map(field=>field.selectedIndex);
  const {xs,ys,W,H}=geometry;
@@ -1748,10 +1757,14 @@ function updateCrop(){
  const x=columns.find(col=>col>=left&&col<=right)??columns[0];
  const numbers=rows.map(row=>x===undefined?null:roundNumber(row[x].text));
  numbers.forEach((n,j)=>{
-  const label=n===null||numbers.indexOf(n)!==numbers.lastIndexOf(n)?'第'+(j+1)+'行':'第'+n+'回合';
-  for(const field of [cropFields[0],cropFields[2]]){
-   if(field.options[j].text!==label)field.options[j].text=label;
-  }
+  const unique=n!==null&&numbers.indexOf(n)===numbers.lastIndexOf(n);
+  const sample=rows[j].find(cell=>cell.text)?.text;
+  setCropLabel(0,j,unique?'第'+n+'回合':(j+1)+'行'+cropHint(sample));
+ });
+ const kept=rows.slice(top,bottom+1);
+ xs.forEach((_,j)=>{
+  const sample=geometry.rounds.has(j)?'回合':kept.find(row=>row[j].text)?.[j].text;
+  setCropLabel(1,j,colName(j+1)+'列'+cropHint(sample));
  });
  $('applyCrop').disabled=!top&&!left&&bottom===ys.length-1&&right===xs.length-1;
 }
