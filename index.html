@@ -143,7 +143,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 #colorOptions label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 #colorOptions input{accent-color:#8058e7;margin:0}
 #colorCount{font-variant-numeric:tabular-nums;font-size:12px}
-.mobileOnly,#editbar #rangeBtn,#editbar #multiBtn,#togglePhoto,#fillBtn{display:none}
+.mobileOnly,#editbar #multiBtn,#togglePhoto,#fillBtn,.grip{display:none}
 #editbar #merge{gap:0}
 #rangeHint{font-size:13px;padding:6px 10px;background:#f2edff;color:#5836a5}
 @media(max-width:760px),(pointer:coarse){
@@ -216,16 +216,16 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  #togglePhoto{min-height:44px;gap:6px;padding:0 3px;font-size:.875rem}
  #togglePhoto::after{content:"";width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg) translateY(-2px)}
  #togglePhoto[aria-expanded=true]::after{transform:rotate(225deg) translate(-1px,-1px)}
- #editbar{display:grid;position:relative;grid-template-columns:repeat(4,1fr) minmax(52px,1.3fr) repeat(2,1fr);gap:0;padding:0 6px;--fill-width:60px}
- #editbar>button,#editbar #axisMenu,#editbar #rangeBtn,#editbar #multiBtn{display:inline-flex;background:none;color:var(--accent);margin:0;padding:0;height:44px;gap:4px;font-size:.875rem;white-space:nowrap}
+ #editbar{display:grid;position:relative;grid-template-columns:repeat(3,1fr) minmax(52px,1.3fr) repeat(2,1fr);gap:0;padding:0 6px;--fill-width:60px}
+ #editbar>button,#editbar #axisMenu,#editbar #multiBtn{display:inline-flex;background:none;color:var(--accent);margin:0;padding:0;height:44px;gap:4px;font-size:.875rem;white-space:nowrap}
  #editbar button:disabled{color:var(--secondary);opacity:.5}
- #editbar :is(#rangeBtn,#multiBtn)[aria-pressed="true"]{background:var(--tint);color:var(--accent)}
+ #editbar #multiBtn[aria-pressed="true"]{background:var(--tint);color:var(--accent)}
  #editbar #undo,#editbar #redo{margin:0}
  #editbar #quickKeys{grid-column:1/4;grid-row:2;display:flex;gap:0;border:0;padding:0;justify-self:start}
  #editbar #quickKeys button,#quickKeys button:hover:enabled{height:44px;width:44px;background:none;color:var(--secondary);font-size:.875rem;font-weight:500;padding:0}
  #editbar #quickKeys button:nth-child(-n+2){font-size:1.0625rem}
  #editbar #quickKeys button:disabled{opacity:.45}
- #editbar #fillBtn{grid-column:6/8;grid-row:2;gap:6px;justify-self:end;min-width:var(--fill-width)}
+ #editbar #fillBtn{grid-column:5/7;grid-row:2;gap:6px;justify-self:end;min-width:var(--fill-width)}
  #fastFills{display:flex;grid-column:1/-1;grid-row:2;justify-self:end;margin-right:var(--fill-width)}
  #editbar #fastFills button{width:44px;height:44px;padding:0}
  #fastFills:not(:empty)+#fillBtn::before{display:none}
@@ -250,6 +250,16 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  #grid td{font-variant-numeric:tabular-nums}
  #grid textarea:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
  #grid td.band{background-image:linear-gradient(#8874e633,#8874e633)}
+ #grid .grip{display:grid;place-items:center;position:absolute;z-index:1;width:28px;height:28px;touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:nwse-resize}
+ #grid .grip.start{top:-8px;left:-8px}
+ #grid .grip.end{bottom:-8px;right:-8px}
+ #grid .grip.end.atRight{right:0;width:20px;justify-items:end}
+ #grid .grip.end.atBottom{bottom:0;height:20px;align-items:end}
+ #grid .grip::before{content:"";width:11px;height:11px;background:#7950da;border:2px solid white;border-radius:4px;box-shadow:0 1px 3px #20103f40}
+ #grid.resizing .grip{pointer-events:none}
+ #grid tbody th{z-index:2}
+ #grid thead th{z-index:3}
+ #grid thead th:first-child{z-index:4}
  #grid td,#tableName{font-size:max(1rem,16px)}
  #grid td,button{touch-action:manipulation}
  #colorOptions label{min-height:44px}
@@ -325,12 +335,11 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
   #work .tools{display:contents}
   #work .top h2{white-space:normal}
   .bar,.bar:has(#reviewNext){flex-wrap:wrap;padding-block:4px}
-  #editbar{grid-template-columns:repeat(4,1fr)}
-  #editbar #axisMenu{grid-column:span 2}
+  #editbar{grid-template-columns:repeat(3,1fr)}
   #editbar #quickKeys{grid-column:1/-1;grid-row:3}
   #editbar #fastFills{grid-column:1/3;grid-row:4;margin-right:0}
   #fastFills button:nth-child(2){display:inline-flex}
-  #editbar #fillBtn{grid-column:3/5;grid-row:4}
+  #editbar #fillBtn{grid-column:3;grid-row:4}
  }
 }
 @media(prefers-reduced-motion:reduce){#drop{transition:none}.spin{animation:none}}
@@ -412,7 +421,6 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 </div></div>
 <div class="layout"><div class="panel"><div class="row bar"><strong>原始图片</strong><small id="zoomHint">点图缩放</small><button id="openCrop">裁剪表格</button><button id="togglePhoto" aria-expanded="true" aria-controls="picture">收起</button></div><div class="scroll picture" id="picture"><img id="photo" alt="上传的原图"></div></div>
 <div class="panel"><div class="row bar"><strong>识别结果</strong><small><span id="position" aria-label="当前选区" aria-live="polite"></span><span id="stats"></span><button id="reviewNext" type="button" title="跳到下一格待核对内容并选中问号" hidden></button></small></div><div id="editbar">
-<button id="rangeBtn" aria-pressed="false" aria-controls="grid">框选</button>
 <button id="multiBtn" aria-pressed="false" aria-controls="grid">多选</button>
 <button id="merge" title="拖选或按住 Shift 点选范围" disabled>合并<span class="desktopOnly">单元格</span></button>
 <button id="split" disabled>拆分</button>
@@ -440,12 +448,12 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 </div><p id="rangeHint" role="status" hidden></p><div class="scroll"><table id="grid"></table></div>
 <div id="colorOptions" hidden><label title="仅合并图片识别出的相近底色，不改变手动填色"><input type="checkbox" id="normalizeColors" checked>合并相近底色</label><span id="colorCount"></span></div>
 </div></div>
-<p class="caption"><span class="mobileOnly">轻点选格，再点编辑。点「框选」后依次点起点和终点，可合并或填色。拖动行号或列字母可多选，长按可增删行列。</span><span class="desktopOnly">拖动行号或列字母可连续选择，右键增删行列。按住 Ctrl 点选不连续的格子、行或列。Ctrl + Z 撤销，Ctrl + Y 重做。</span><br>若无法识别，裁剪去除备注列与表格标题、角色名称等表头行后再尝试识别。</p></section>
+<p class="caption"><span class="mobileOnly">轻点选格，再点编辑。拖动选区角上的紫色手柄可框选，点「多选」可选不连续的格子。拖动行号或列字母可多选，长按可增删行列。</span><span class="desktopOnly">拖动行号或列字母可连续选择，右键增删行列。按住 Ctrl 点选不连续的格子、行或列。Ctrl + Z 撤销，Ctrl + Y 重做。</span><br>若无法识别，裁剪去除备注列与表格标题、角色名称等表头行后再尝试识别。</p></section>
 <p role="status" id="message"></p></main>
 <dialog id="guide" aria-labelledby="guideTitle"><h2 id="guideTitle">使用说明</h2><ol>
  <li>选择或粘贴作业图片。回合编号可以写成 1、1回合、第1回合或第一回合。核对紫框后确认裁剪，或保留全部。长图可放大查看，调整末行时会跳到框底。</li>
  <li>点「待核对」跳到带问号的格子。<span class="mobileOnly">轻点选格，再点编辑。选格后直接点 ↑、↓、A 或圈，可替换第一个问号。</span><span class="desktopOnly">可以直接输入数字、A、↑、↓ 或圈。</span></li>
- <li><span class="mobileOnly">点「多选」后逐格点选，再点一次取消该格，选好后点色块一起填色。连续区域可以用「框选」点起点和终点。</span><span class="desktopOnly">拖动选择范围后可以合并单元格或填色。</span>拖动行号或列字母可多选，长按或右键可增删行列。</li>
+ <li><span class="mobileOnly">拖动选区左上角或右下角的紫色手柄调整范围。点「多选」可逐格点选，再点一次取消该格，选好后点色块一起填色。</span><span class="desktopOnly">拖动选择范围后可以合并单元格或填色。</span>拖动行号或列字母可多选，长按或右键可增删行列。</li>
  <li>点图片中识别出的色块，可给选区填上相同的底色。开启「合并相近底色」后，色板会显示归一后的颜色。</li>
  <li>可撤销最近 50 次修改。下载 Excel 时会保留整格标色，去掉交替底纹。</li>
 </ol><p>图片和编辑记录仅在当前浏览器中处理。关闭或刷新前请下载表格。</p><br><form method="dialog"><button class="primary">知道了</button></form></dialog>
@@ -1012,7 +1020,8 @@ function selectCell(y,x,kind='cell',target=null,indices=null){
  $('merge').disabled=kind!=='cell'||chosen.size<2||!!picked;
  $('split').disabled=kind!=='cell'||!hasMerge||!!picked;
  for(const button of quickKeys)button.disabled=kind!=='cell'||chosen.size!==1;
- if(rangeMode==='multi')$('rangeHint').textContent=chosen.size?'已选 '+chosen.size+' 格，再点取消该格，点色块批量填色':'逐个点选要填色的格子，可滑动表格';
+ if(multiMode)$('rangeHint').textContent=chosen.size?'已选 '+chosen.size+' 格，再点取消该格，点色块批量填色':'逐个点选要填色的格子，可滑动表格';
+ positionGrips();
  updatePaint(chosen);
 }
 const fillBtn=$('fillBtn');
@@ -1095,7 +1104,7 @@ $('editbar').addEventListener('click',e=>{
  const btn=e.target.closest('button[data-fill]');
  if(btn){
   paintSelection(btn.dataset.fill);showPalette(false);
-  if(rangeMode==='multi'&&selectedCells.size)setRangeMode(false);
+  if(multiMode&&selectedCells.size)setMultiMode(false);
  }
 });
 const quickKeys=document.querySelectorAll('#quickKeys button');
@@ -1110,32 +1119,77 @@ for(const button of quickKeys){
 function extend(y,x){
  selectCell(r,c,'cell',[Math.min(r,y),Math.min(c,x),Math.max(r,y),Math.max(c,x)]);
 }
-// 两次轻点之间允许滚动表格，起点沿用选区锚点。
-let rangeMode=false,awaitingEnd=false;
-function setRangeMode(active){
- const leaveEmpty=rangeMode==='multi'&&!selectedCells.size;
- rangeMode=active;awaitingEnd=false;
- $('grid').classList.toggle('selecting',!!active);
- $('rangeBtn').setAttribute('aria-pressed',String(active===true));
- $('rangeBtn').textContent=active===true?'取消':'框选';
- $('multiBtn').setAttribute('aria-pressed',String(active==='multi'));
- $('multiBtn').textContent=active==='multi'?'完成':'多选';
+let multiMode=false;
+function setMultiMode(active,refresh=true){
+ const leaveEmpty=multiMode&&!selectedCells.size;
+ multiMode=active;
+ $('grid').classList.toggle('selecting',active);
+ $('multiBtn').setAttribute('aria-pressed',String(active));
+ $('multiBtn').textContent=active?'完成':'多选';
  $('rangeHint').hidden=!active;
- $('rangeHint').textContent=active?'请点选范围的起点':'';
- if(active==='multi')selectCell(r,c,'cell',null,[]);
+ if(!refresh)return;
+ if(active)selectCell(r,c,'cell',null,[]);
  else if(leaveEmpty&&picked?.length===0)selectCell(r,c);
+ else if(!active)positionGrips();
 }
-$('rangeBtn').onclick=()=>setRangeMode(rangeMode!==true);
-$('multiBtn').onclick=()=>setRangeMode(rangeMode==='multi'?false:'multi');
+$('multiBtn').onclick=()=>setMultiMode(!multiMode);
 document.addEventListener('pointerdown',e=>{
- if(!rangeMode||e.target.closest('#grid td,#rangeBtn,#multiBtn'))return;
- if(rangeMode==='multi'&&!e.target.closest('button,#grid th,input'))return;
- if(rangeMode==='multi'&&e.target.closest('#fastFills,#fillBtn,#paint'))return;
- setRangeMode(false);
+ if(!multiMode||e.target.closest('#grid td,#multiBtn,#fastFills,#fillBtn,#paint'))return;
+ if(e.target.closest('button,#grid th,input'))setMultiMode(false);
 });
 document.addEventListener('keydown',e=>{
- if(rangeMode&&e.key==='Escape')setRangeMode(false);
+ if(multiMode&&e.key==='Escape')setMultiMode(false);
 });
+// 手柄跟随逻辑选区的两个对角。用表格捕获指针，手柄换到另一个格子时不会丢失拖动。
+const grips=['start','end'].map((side,i)=>{
+ const grip=document.createElement('span');
+ grip.className='grip '+side;
+ grip.setAttribute('aria-hidden','true');
+ grip.oncontextmenu=e=>{e.preventDefault();e.stopPropagation()};
+ grip.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  e.preventDefault();e.stopPropagation();
+  hideMenu();showPalette(false);document.activeElement?.blur();
+  const grid=$('grid'),[t,l,b,a]=range;
+  grid.setPointerCapture(e.pointerId);
+  grid.classList.add('resizing');
+  drag={kind:'grip',touch:true,pointerId:e.pointerId,px:e.clientX,py:e.clientY,
+   anchorY:i?t:b,anchorX:i?l:a,origin:slots[i?b:t][i?a:l].getBoundingClientRect()};
+ };
+ return grip;
+});
+function positionGrips(){
+ for(const grip of grips)grip.remove();
+ if(multiMode||selection!=='cell'||picked||!slots.length)return;
+ const [t,l,b,a]=range;
+ grips[1].classList.toggle('atRight',a===slots[0].length-1);
+ grips[1].classList.toggle('atBottom',b===slots.length-1);
+ slots[t][l].append(grips[0]);slots[b][a].append(grips[1]);
+}
+function resizeSelection(){
+ const d=drag;
+ if(d?.kind!=='grip')return;
+ const grid=$('grid'),pane=grid.parentElement,rect=pane.getBoundingClientRect();
+ const corner=grid.rows[0].cells[0].getBoundingClientRect();
+ const left=Math.max(0,corner.right),top=Math.max(0,corner.bottom);
+ const right=Math.min(innerWidth,rect.left+pane.clientWidth),bottom=Math.min(innerHeight,rect.top+pane.clientHeight);
+ if(right<=left||bottom<=top)return;
+ const speed=(p,min,max)=>p<min+18?-Math.min(12,Math.ceil((min+18-p)/3)):p>max-18?Math.min(12,Math.ceil((p-max+18)/3)):0;
+ const dx=Math.abs(d.x-d.px)>9?speed(d.x,left,right):0;
+ const dy=Math.abs(d.y-d.py)>9?speed(d.y,top,bottom):0;
+ if(dx||dy)pane.scrollBy(dx,dy);
+ // 从起始格内部取点，沿单一方向拖动时避免误选隔壁行列。
+ const hit=(p,start,lo,hi,min,max)=>Math.max(min+1,Math.min(max-1,p+Math.max(lo+12,Math.min(hi-12,start))-start));
+ const x=hit(d.x,d.px,d.origin.left,d.origin.right,left,right);
+ const y=hit(d.y,d.py,d.origin.top,d.origin.bottom,top,bottom);
+ const td=document.elementFromPoint(x,y)?.closest('#grid td');
+ if(td&&td!==d.last){
+  d.last=td;
+  const [row,col]=td.rect;
+  selectCell(d.anchorY,d.anchorX,'cell',[Math.min(d.anchorY,row),Math.min(d.anchorX,col),Math.max(d.anchorY,row),Math.max(d.anchorX,col)]);
+ }
+ d.frame=dx||dy?requestAnimationFrame(resizeSelection):0;
+}
 const mergeDialog=$('mergeDialog');
 function previewMerge(){
  const [t,l,b,a]=range;
@@ -1262,7 +1316,15 @@ function focusCurrent(){
 // 使用逻辑坐标定位合并格，表格 DOM 的 cellIndex 在跨行后不再等于列号。
 $('axisMenu').onclick=e=>showMenu(e,selection,r,c);
 let holdTimer;
-function stopDrag(){clearTimeout(holdTimer);drag=null}
+function stopDrag(){
+ clearTimeout(holdTimer);
+ if(drag?.kind==='grip'){
+  cancelAnimationFrame(drag.frame);
+  $('grid').classList.remove('resizing');
+ }
+ drag=null;
+}
+$('grid').onlostpointercapture=e=>{if(drag?.kind==='grip'&&drag.pointerId===e.pointerId)stopDrag()};
 document.addEventListener('pointerup',e=>{
  if(drag?.touch&&drag.pointerId!==e.pointerId)return;
  const tap=drag;
@@ -1272,6 +1334,11 @@ document.addEventListener('pointerup',e=>{
 document.addEventListener('pointercancel',stopDrag);
 window.addEventListener('blur',stopDrag);
 document.addEventListener('pointermove',e=>{
+ if(drag?.kind==='grip'&&drag.pointerId===e.pointerId){
+  drag.x=e.clientX;drag.y=e.clientY;
+  if(!drag.frame)resizeSelection();
+  return;
+ }
  if(drag?.touch && drag.pointerId===e.pointerId && Math.hypot(e.clientX-drag.px,e.clientY-drag.py)>9){
   clearTimeout(holdTimer);
   drag.deferTap=false;
@@ -1333,7 +1400,7 @@ function headerEvents(th,kind,index){
 }
 function toggleCell(td){
  const chosen=selection==='cell'?new Set(selectedCells):new Set();
- if(!chosen.has(td))chosen.add(td);else if(chosen.size>1||rangeMode==='multi')chosen.delete(td);
+ if(!chosen.has(td))chosen.add(td);else if(chosen.size>1||multiMode)chosen.delete(td);
  if(!chosen.size){selectCell(r,c,'cell',null,[]);return}
  const [y,x]=(chosen.has(td)?td:chosen.values().next().value).rect;
  const ids=Array.from(chosen,el=>el.rect[0]*rows[0].length+el.rect[1]);
@@ -1341,7 +1408,7 @@ function toggleCell(td){
 }
 function cellEvents(td,f,y,x){
  td.oncontextmenu=e=>{
-  if(rangeMode){e.preventDefault();return}
+  if(multiMode||drag?.kind==='grip'){e.preventDefault();return}
   // 触屏选中文字时保留系统的复制、粘贴菜单。
   if(touchDevice.matches||e.pointerType==='touch')return;
   showMenu(e,'cell',y,x);
@@ -1349,17 +1416,10 @@ function cellEvents(td,f,y,x){
  // 让浏览器先区分轻点与滑动，滚动时不改选区、不唤起键盘。
  td.onclick=e=>{
   if(e.target!==td||e.ctrlKey||e.metaKey||e.shiftKey)return;
-  if(!rangeMode){selectCell(y,x);return}
-  if(rangeMode==='multi'){toggleCell(td);return}
-  if(awaitingEnd){
-   extend(y,x);setRangeMode(false);
-  }else{
-   selectCell(y,x);awaitingEnd=true;
-   $('rangeHint').textContent='起点 '+address(y,x)+'，请点选终点';
-  }
+  if(multiMode)toggleCell(td);else selectCell(y,x);
  };
  td.onpointerdown=e=>{
-  if(rangeMode||e.pointerType==='touch')return;
+  if(multiMode||e.pointerType==='touch')return;
   if(e.button===2){e.preventDefault();return}
   if(e.button!==0)return;
   if(e.ctrlKey||e.metaKey){
@@ -1389,7 +1449,7 @@ function showCellText(view,text){
  }));
 }
 function render(){
- stopDrag();setRangeMode(false);
+ stopDrag();if(multiMode)setMultiMode(false,false);
  $('openCrop').hidden=!canCrop||spans.length>0;
  buildImageColors();
  slots=rows.map(row=>Array(row.length));
@@ -1427,7 +1487,7 @@ function render(){
    td.classList.toggle('warn',cell.text.includes('?'));
    f.value=cell.text;f.maxLength=512;f.autocomplete='off';
    f.setAttribute('aria-label','第'+(y+1)+'行第'+(x+1)+'列');
-   f.onfocus=()=>{if(rangeMode)setRangeMode(false);selectCell(y,x)};
+   f.onfocus=()=>{if(multiMode)setMultiMode(false);selectCell(y,x)};
    let recorded=false;
    f.insertSymbol=symbol=>{
     const active=document.activeElement===f;
