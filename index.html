@@ -255,8 +255,9 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  #grid .grip.end{bottom:-8px;right:-8px}
  #grid .grip.end.atRight{right:0;width:20px;justify-items:end}
  #grid .grip.end.atBottom{bottom:0;height:20px;align-items:end}
- #grid .grip::before{content:"";width:9px;height:9px;background:#7950da;border:1px solid white;border-radius:3px;box-shadow:0 1px 2px #20103f40}
- #grid.resizing .grip{pointer-events:none}
+ #grid .grip::before{content:"";width:6px;height:6px;background:#7950da;border:1px solid white;border-radius:2px}
+ #grid.resizing .grip,#grid.resizing textarea{pointer-events:none}
+ #grid.resizing .grip:not(.preview){opacity:0}
  #grid tbody th{z-index:2}
  #grid thead th{z-index:3}
  #grid thead th:first-child{z-index:4}
@@ -1140,55 +1141,95 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('keydown',e=>{
  if(multiMode&&e.key==='Escape')setMultiMode(false);
 });
-// 手柄跟随逻辑选区的两个对角。用表格捕获指针，手柄换到另一个格子时不会丢失拖动。
+// 拖动期间不移动接收触摸的原始节点，只更新选区两角的显示副本。
 const grips=['start','end'].map((side,i)=>{
  const grip=document.createElement('span');
  grip.className='grip '+side;
  grip.setAttribute('aria-hidden','true');
  grip.oncontextmenu=e=>{e.preventDefault();e.stopPropagation()};
  grip.onpointerdown=e=>{
-  if(!e.isPrimary||e.button!==0)return;
+  if(!e.isPrimary||e.button!==0||drag?.kind==='grip')return;
   e.preventDefault();e.stopPropagation();
   hideMenu();showPalette(false);document.activeElement?.blur();
   const grid=$('grid'),[t,l,b,a]=range;
-  grid.setPointerCapture(e.pointerId);
+  stopDrag();
+  grip.setPointerCapture(e.pointerId);
   grid.classList.add('resizing');
-  drag={kind:'grip',touch:true,pointerId:e.pointerId,px:e.clientX,py:e.clientY,
-   anchorY:i?t:b,anchorX:i?l:a,origin:slots[i?b:t][i?a:l].getBoundingClientRect()};
+  drag={kind:'grip',touch:true,pointerId:e.pointerId,
+   x:e.clientX,y:e.clientY,anchorY:i?t:b,anchorX:i?l:a,row:i?b:t,col:i?a:l};
+  positionGrips();
  };
  return grip;
 });
+const previewGrips=grips.map(grip=>{
+ const copy=grip.cloneNode();
+ copy.classList.add('preview');
+ return copy;
+});
 function positionGrips(){
- for(const grip of grips)grip.remove();
+ const handles=drag?.kind==='grip'?previewGrips:grips;
+ for(const grip of handles)grip.remove();
  if(multiMode||selection!=='cell'||picked||!slots.length)return;
  const [t,l,b,a]=range;
- grips[1].classList.toggle('atRight',a===slots[0].length-1);
- grips[1].classList.toggle('atBottom',b===slots.length-1);
- slots[t][l].append(grips[0]);slots[b][a].append(grips[1]);
+ handles[1].classList.toggle('atRight',a===slots[0].length-1);
+ handles[1].classList.toggle('atBottom',b===slots.length-1);
+ slots[t][l].append(handles[0]);slots[b][a].append(handles[1]);
 }
-function resizeSelection(){
+// 按行号、列头的实际边界定位，不依赖指尖下是否恰好有单元格。
+function gripIndex(point,current,count,bounds){
+ const [start,end]=bounds(current);
+ if(point>=start-5&&point<=end+5)return current;
+ let lo=0,hi=count-1;
+ while(lo<hi){
+  const mid=(lo+hi)>>1;
+  if(point<bounds(mid)[1])hi=mid;else lo=mid+1;
+ }
+ return lo;
+}
+function resizeSelection(now=performance.now(),finish=false){
  const d=drag;
  if(d?.kind!=='grip')return;
+ d.frame=0;
  const grid=$('grid'),pane=grid.parentElement,rect=pane.getBoundingClientRect();
  const corner=grid.rows[0].cells[0].getBoundingClientRect();
- const left=Math.max(0,corner.right),top=Math.max(0,corner.bottom);
- const right=Math.min(innerWidth,rect.left+pane.clientWidth),bottom=Math.min(innerHeight,rect.top+pane.clientHeight);
+ const viewport=window.visualViewport;
+ const vx=viewport?.offsetLeft||0,vy=viewport?.offsetTop||0;
+ const left=Math.max(vx,corner.right),top=Math.max(vy,corner.bottom);
+ const right=Math.min(vx+(viewport?.width||innerWidth),rect.left+pane.clientWidth);
+ const bottom=Math.min(vy+(viewport?.height||innerHeight),rect.top+pane.clientHeight);
  if(right<=left||bottom<=top)return;
- const speed=(p,min,max)=>p<min+18?-Math.min(12,Math.ceil((min+18-p)/3)):p>max-18?Math.min(12,Math.ceil((p-max+18)/3)):0;
- const dx=Math.abs(d.x-d.px)>9?speed(d.x,left,right):0;
- const dy=Math.abs(d.y-d.py)>9?speed(d.y,top,bottom):0;
- if(dx||dy)pane.scrollBy(dx,dy);
- // 从起始格内部取点，沿单一方向拖动时避免误选隔壁行列。
- const hit=(p,start,lo,hi,min,max)=>Math.max(min+1,Math.min(max-1,p+Math.max(lo+12,Math.min(hi-12,start))-start));
- const x=hit(d.x,d.px,d.origin.left,d.origin.right,left,right);
- const y=hit(d.y,d.py,d.origin.top,d.origin.bottom,top,bottom);
- const td=document.elementFromPoint(x,y)?.closest('#grid td');
- if(td&&td!==d.last){
-  d.last=td;
-  const [row,col]=td.rect;
+ const elapsed=Math.min(32,Math.max(1,now-(d.time??now-16)));
+ d.time=now;
+ const speed=(p,min,max)=>{
+  const edge=Math.min(32,(max-min)/3);
+  const distance=p<min+edge?p-min-edge:p>max-edge?p-max+edge:0;
+  return Math.sign(distance)*Math.min(12,Math.ceil(Math.abs(distance)*elapsed/70));
+ };
+ const sx=d.horizontal?speed(d.x,left,right):0,sy=d.vertical?speed(d.y,top,bottom):0;
+ const dx=sx*d.dirX>0?sx:0,dy=sy*d.dirY>0?sy:0;
+ const oldX=pane.scrollLeft,oldY=pane.scrollTop,oldPage=window.scrollY;
+ if(!finish){
+  // 长表的一部分可能还在屏幕外。先露出表格，再持续滚动表格内部。
+  if(dy>0&&rect.bottom>bottom+1)window.scrollBy(0,Math.min(dy,rect.bottom-bottom));
+  if(dy<0&&rect.top<vy-1)window.scrollBy(0,Math.max(dy,rect.top-vy));
+  if(dx)pane.scrollLeft+=dx;
+  if(dy&&window.scrollY===oldPage)pane.scrollTop+=dy;
+ }
+ const x=Math.max(left+1,Math.min(right-1,d.x)),y=Math.max(top+1,Math.min(bottom-1,d.y));
+ const row=d.vertical?gripIndex(y,d.row,rows.length,i=>{
+  const box=grid.rows[i+1].cells[0].getBoundingClientRect();
+  return [box.top,box.bottom];
+ }):d.row;
+ const col=d.horizontal?gripIndex(x,d.col,rows[0].length,i=>{
+  const box=grid.rows[0].cells[i+1].getBoundingClientRect();
+  return [box.left,box.right];
+ }):d.col;
+ if(row!==d.row||col!==d.col){
+  d.row=row;d.col=col;
   selectCell(d.anchorY,d.anchorX,'cell',[Math.min(d.anchorY,row),Math.min(d.anchorX,col),Math.max(d.anchorY,row),Math.max(d.anchorX,col)]);
  }
- d.frame=dx||dy?requestAnimationFrame(resizeSelection):0;
+ if(!finish&&(pane.scrollTop!==oldY||pane.scrollLeft!==oldX||window.scrollY!==oldPage))
+  d.frame=requestAnimationFrame(resizeSelection);
 }
 const mergeDialog=$('mergeDialog');
 function previewMerge(){
@@ -1316,11 +1357,29 @@ function focusCurrent(){
 // 使用逻辑坐标定位合并格，表格 DOM 的 cellIndex 在跨行后不再等于列号。
 $('axisMenu').onclick=e=>showMenu(e,selection,r,c);
 let holdTimer;
+// 部分手机松手后还会派发一次点击，不能让它把刚拖好的选区收回到单格。
+let suppressGripClick=false;
+document.addEventListener('pointerdown',e=>{
+ if(drag?.kind==='grip'&&e.pointerId!==drag.pointerId){
+  e.preventDefault();e.stopPropagation();return;
+ }
+ suppressGripClick=false;
+},true);
+for(const event of ['mousedown','click'])$('grid').addEventListener(event,e=>{
+ if((suppressGripClick||drag?.kind==='grip')&&(e.detail!==0||e.target.closest('td'))){
+  e.preventDefault();e.stopPropagation();
+ }
+},true);
 function stopDrag(){
  clearTimeout(holdTimer);
  if(drag?.kind==='grip'){
   cancelAnimationFrame(drag.frame);
+  drag=null;
+  suppressGripClick=true;
   $('grid').classList.remove('resizing');
+  for(const grip of previewGrips)grip.remove();
+  positionGrips();
+  return;
  }
  drag=null;
 }
@@ -1328,15 +1387,28 @@ $('grid').onlostpointercapture=e=>{if(drag?.kind==='grip'&&drag.pointerId===e.po
 document.addEventListener('pointerup',e=>{
  if(drag?.touch&&drag.pointerId!==e.pointerId)return;
  const tap=drag;
+ if(tap?.kind==='grip'&&tap.frame){
+  cancelAnimationFrame(tap.frame);
+  resizeSelection(performance.now(),true);
+ }
  stopDrag();
  if(tap?.deferTap)chooseAxis(tap.kind,[tap.start],tap.start);
 });
-document.addEventListener('pointercancel',stopDrag);
+document.addEventListener('pointercancel',e=>{
+ if(!drag?.touch||drag.pointerId===e.pointerId)stopDrag();
+});
 window.addEventListener('blur',stopDrag);
 document.addEventListener('pointermove',e=>{
  if(drag?.kind==='grip'&&drag.pointerId===e.pointerId){
-  drag.x=e.clientX;drag.y=e.clientY;
-  if(!drag.frame)resizeSelection();
+  const d=drag;
+  // 分轴过滤手指抖动，只有明确反向移动才改变自动滚动方向。
+  if((e.clientX-d.x)*d.dirX>0||Math.abs(e.clientX-d.x)>=10){
+   d.horizontal=true;d.dirX=Math.sign(e.clientX-d.x);d.x=e.clientX;
+  }
+  if((e.clientY-d.y)*d.dirY>0||Math.abs(e.clientY-d.y)>=8){
+   d.vertical=true;d.dirY=Math.sign(e.clientY-d.y);d.y=e.clientY;
+  }
+  if(!d.frame&&(d.horizontal||d.vertical))d.frame=requestAnimationFrame(resizeSelection);
   return;
  }
  if(drag?.touch && drag.pointerId===e.pointerId && Math.hypot(e.clientX-drag.px,e.clientY-drag.py)>9){
