@@ -537,7 +537,26 @@ function edges(gray,n,lines,stride,step,bands=[]){
   return end-start>=5?[start,end]:gap>=5?[left.hi,right.lo]:[left.peak,right.peak];
  });
 }
-function match(mask,w,left,right,top,bottom){
+// 数字后的空心圆和 0 很相似。检查圆心留白、四角及整圈笔画，保留不确定的候选。
+function ringGlyph(vec,ratio){
+ if(ratio<.78||ratio>1.24)return null;
+ let sectors=0,ink=0,outside=0;
+ for(let i=0;i<vec.length;i++){
+  if(vec[i]<128)continue;
+  const x=(i%20+.5)/10-1,y=(Math.floor(i/20)+.5)/14-1;
+  const d=x*x+y*y;
+  if(d<.12)return null;
+  if(d>1.14)outside++;
+  if(d>.45&&d<1.14)sectors|=1<<Math.floor((Math.atan2(y,x)+Math.PI)*8/Math.PI);
+  ink++;
+ }
+ if(ink<55||outside>ink*.12)return null;
+ let covered=0;
+ for(let bits=sectors;bits;bits>>>=1)covered+=bits&1;
+ if(covered<14)return null;
+ return covered===16&&ratio>=.90&&ratio<=1.11&&outside<=ink*.04?'○':'◌';
+}
+function match(mask,w,left,right,top,bottom,afterDigit=false){
  let l=right,r=left,t=bottom,b=top;
  for(let y=top;y<bottom;y++)for(let x=left;x<right;x++)if(mask[y*w+x]){
   l=Math.min(l,x);r=Math.max(r,x+1);t=Math.min(t,y);b=Math.max(b,y+1);
@@ -550,6 +569,10 @@ function match(mask,w,left,right,top,bottom){
    const fx=Math.max(l,Math.min(r-1,l+(x+.5)*(r-l)/20-.5)),i=Math.floor(fx),j=Math.min(i+1,r-1),u=fx%1;
    vec[y*20+x]=255*((1-v)*((1-u)*mask[a+i]+u*mask[a+j])+v*((1-u)*mask[d+i]+u*mask[d+j]));
   }
+ }
+ if(afterDigit){
+  const ring=ringGlyph(vec,ratio);
+  if(ring)return [ring,0];
  }
  let best=1,name='?';
  for(const [ch,aspect,ref] of refs){
@@ -687,17 +710,23 @@ function readCell(gray,rgba,W,x0,y0,w,h){
    for(let y=a;y<b;y++)for(let x=l;x<r;x++)if(mask[y*w+x]){t=Math.min(t,y);z=Math.max(z,y+1);ink++}
    if(z-t<5||ink<6)continue;
    boxes.push([l,t,r,z]);
-   const [ch,loss]=match(mask,w,l,r,t,z);
+   const afterDigit=/\d$/.test(cell.text);
+   const [ch,loss]=match(mask,w,l,r,t,z,afterDigit);
    let text=loss<.24?ch:'?';
    if(text==='?'&&r-l>1.1*(z-t)&&r-l<3*(z-t)){
     let score=1;
     for(let p=l+Math.floor((r-l)/3);p<=l+Math.floor(2*(r-l)/3);p++){
-     const [u,d1]=match(mask,w,l,p,t,z),[v,d2]=match(mask,w,p,r,t,z);
+     const [u,d1]=match(mask,w,l,p,t,z,afterDigit),[v,d2]=match(mask,w,p,r,t,z,/\d/.test(u));
      if(Math.max(d1,d2)<.22&&d1+d2<score){score=d1+d2;text=u+v}
     }
    }
    cell.text+=text;
   }
+ }
+ // 先按 0 判断回合序列，再在动作列中还原圆圈。
+ if(/[○◌]/.test(cell.text)){
+  cell.ringText=cell.text;
+  cell.text=cell.text.replace(/[○◌]/g,'0');
  }
  if(/[回合?]/.test(cell.text)&&!/^\d+回合$/.test(cell.text)){
   cell.roundCandidate=matchRoundLabel(mask,w,h);
@@ -836,6 +865,11 @@ function identify(data,W,H){
  const cells=ys.map(([top,bottom])=>xs.map(([left,right])=>readCell(g,data,W,left,top,right-left,bottom-top)));
  confirmRoundLabels(cells);
  const rounds=roundColumns(cells,cells.map(row=>row.some(cell=>actionText(cell.text))));
+ for(const row of cells)row.forEach((cell,x)=>{
+  if(!cell.ringText||cell.text.includes('回合'))return;
+  if(rounds.has(x)&&/^\d+$/.test(cell.text))return;
+  cell.text=cell.ringText.replace(/○(?=[A↑↓圈])|◌/g,'?').replace(/○/g,'圈');
+ });
  // 用原始背景采样，避免斑马纹已被局部去除时，别的行仍残留相同底色。
  const backgrounds=[];
  for(const row of cells)for(const x of rounds){
