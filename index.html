@@ -859,43 +859,54 @@ function roundColumns(table,activity,strong=null){
  }
  return labeled.size?labeled:numeric;
 }
-// 表头的头像分隔线可能与正文网格错开。只合并正文中缺少一侧边线的窄空列。
+// 用正文独立重建列界。表头、文字和水印叠加出的深色像素不一定是连续竖线。
 function reconcileColumns(gray,W,xs,ys,cells,read){
  const actionRows=[];
  cells.forEach((row,y)=>{
   if(row.filter(cell=>actionText(cell.text)).length>=2)actionRows.push(y);
  });
  if(actionRows.length<3)return;
- const widths=xs.flatMap(([l,r],x)=>actionRows.some(y=>actionText(cells[y][x].text))?[r-l]:[]).sort((a,b)=>a-b);
- const typical=widths[Math.floor(widths.length/2)];
- const first=actionRows[0],last=actionRows[actionRows.length-1];
- function support(index){
-  const lo=xs[index-1][1],hi=xs[index][0];
-  let hits=0;
-  for(const y of actionRows){
-   const [top,end]=ys[y];
-   for(let x=lo;x<=hi;x++){
-    let dark=0;
-    for(let j=top;j<end;j++){
-     const base=j*W;
-     const bg=Math.min(gray[base+lo-2],gray[base+hi+2]);
-     if(bg-gray[base+x]>=4)dark++;
-    }
-    if(dark>=(end-top)*.7){hits++;break}
+ const body=cells.slice(actionRows[0],actionRows[actionRows.length-1]+1);
+ const occupied=xs.map((_,x)=>body.some(row=>row[x].text||row[x].highlight));
+ if(occupied.every(Boolean))return;
+ // 每一行单独投票，避免高表头或某一格的文字占据过大权重。
+ const votes=new Uint32Array(W);
+ for(const y of actionRows){
+  const [top,end]=ys[y];
+  for(let x=4;x<W-4;x++){
+   let dark=0;
+   for(let j=top;j<end;j++){
+    const p=j*W+x;
+    const left=Math.max(gray[p-4],gray[p-2]);
+    const right=Math.max(gray[p+4],gray[p+2]);
+    if(Math.min(left,right)-gray[p]>=4)dark++;
    }
+   if(dark>=(end-top)*.72)votes[x]++;
   }
-  return hits/actionRows.length;
  }
- for(let x=xs.length-2;x>0;x--){
-  if(xs[x][1]-xs[x][0]>=typical*.55)continue;
-  if(cells.slice(first,last+1).some(row=>row[x].text||row[x].highlight))continue;
-  const left=support(x),right=support(x+1);
-  if(Math.max(left,right)<.6||Math.min(left,right)>.2)continue;
-  const i=left<right?x-1:x;
-  const merged=[xs[i][0],xs[i+1][1]];
-  if(merged[1]-merged[0]>typical*1.45)continue;
-  xs.splice(i,2,merged);
-  cells.forEach((row,y)=>row.splice(i,2,read(merged,ys[y])));
+ const support=xs.map(([start],i)=>{
+  if(!i)return 1;
+  let best=0;
+  for(let x=xs[i-1][1];x<=start;x++)best=Math.max(best,votes[x]);
+  return best/actionRows.length;
+ });
+ // 两条稳定竖线之间只有一列有内容时，按完整宽度重新识别，避免截掉靠边的动作。
+ for(let end=xs.length;end>0;){
+  let start=end-1;
+  while(start>0&&support[start]<.5)start--;
+  if(end-start>1&&occupied.slice(start,end).filter(Boolean).length===1){
+   const merged=[xs[start][0],xs[end-1][1]];
+   const content=occupied.indexOf(true,start);
+   const reread=ys.map(band=>read(merged,band));
+   xs.splice(start,end-start,merged);
+   cells.forEach((row,y)=>{
+    const old=row[content],fresh=reread[y];
+    const keep=y>=actionRows[0]&&y<=actionRows[actionRows.length-1]&&
+     (!fresh.text.includes(old.text)||(old.highlight&&!fresh.highlight));
+    row.splice(start,end-start,keep?old:fresh);
+   });
+  }
+  end=start;
  }
 }
 function identify(data,W,H){
