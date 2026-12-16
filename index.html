@@ -800,7 +800,7 @@ function splitBands(gray,W,ys){
  }
  return output;
 }
-const actionText=text=>/^(?:\d*[A↑↓圈])+$/.test(text);
+const actionText=text=>/^(?:\d*[AO↑↓圈])+$/.test(text);
 function roundNumber(text){
  if(/^\d{1,4}$/.test(text))return Number(text);
  const match=/^(?:第?(.+)回合|回合(.+))$/.exec(text);
@@ -868,7 +868,7 @@ function identify(data,W,H){
  for(const row of cells)row.forEach((cell,x)=>{
   if(!cell.ringText||cell.text.includes('回合'))return;
   if(rounds.has(x)&&/^\d+$/.test(cell.text))return;
-  cell.text=cell.ringText.replace(/○(?=[A↑↓圈])|◌/g,'?').replace(/○/g,'圈');
+  cell.text=cell.ringText.replace(/○(?=[AO↑↓圈])|◌/g,'?').replace(/○/g,'O');
  });
  // 用原始背景采样，避免斑马纹已被局部去除时，别的行仍残留相同底色。
  const backgrounds=[];
@@ -1555,7 +1555,7 @@ function cellEvents(td,f,y,x){
 }
 // 只在展示层分组，编辑、复制和导出仍使用原始连续文本。
 function showCellText(view,text){
- const actions=text.match(/\d+[A↑↓圈?]+|[^\d]+|\d+/g);
+ const actions=text.match(/\d+[AO↑↓圈?]+|[^\d]+|\d+/g);
  if(!actions||actions.length===1){view.textContent=text;return}
  view.replaceChildren(...actions.map(value=>{
   const part=document.createElement('span');
