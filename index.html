@@ -324,7 +324,37 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  }
 }
 @media(prefers-reduced-motion:reduce){#drop{transition:none}.spin{animation:none}}
+#cropDialog{padding:16px;width:min(440px,96vw);max-height:94dvh}
+#cropDialog h2{font-size:18px}
+#cropDialog p,#cropSize{font-size:13px;margin:4px 0;color:var(--secondary,#635b79)}
+#cropScroll{overflow:auto;max-height:46dvh;margin:8px 0;overscroll-behavior:contain}
+#cropPreview{position:relative;overflow:hidden;margin:auto;border-radius:8px;width:fit-content;max-width:100%}
+#cropPreview img{display:block;max-width:100%;max-height:46dvh;width:auto;height:auto}
+#cropPreview.large{width:100%}
+#cropPreview.large img{width:100%;max-height:none}
+#cropDialog #zoomCrop{flex:none;padding:0 4px;font-size:14px;color:var(--accent,#6843c9)}
+#cropRounds{font-size:14px}
+#cropBox{position:absolute;outline:2px solid #7850ef;box-shadow:0 0 0 100vmax #19132b91;pointer-events:none}
+#cropFields{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 10px;align-items:center;font-size:14px}
+#cropFields select{width:100%;min-width:0;font:inherit;font-size:16px;height:44px;border:0;border-radius:10px;padding:0 8px;background:var(--inset,#f4f1fb);color:inherit}
+#cropDialog footer{display:flex;gap:8px;margin-top:12px}
+#cropDialog button{min-height:44px;flex:1;font-size:15px;padding:7px}
+#cropDialog .primary{flex:1.35}
+#openCrop{font-size:14px;padding:0 6px;min-height:44px;color:var(--accent,#6843c9)}
 </style></head><body>
+<dialog id="cropDialog" aria-labelledby="cropTitle" aria-describedby="cropNote">
+ <div class="row"><h2 id="cropTitle">确认保留范围</h2><strong id="cropSize" aria-live="polite"></strong></div>
+ <p id="cropNote">只保留紫框内的内容，裁剪后可撤销。</p>
+ <div id="cropScroll"><div id="cropPreview"><img id="cropImage" alt="原图上的保留范围"><div id="cropBox"></div></div></div>
+ <div class="row"><span id="cropRounds"></span><button id="zoomCrop" aria-controls="cropPreview" aria-pressed="false">放大预览</button></div>
+ <div id="cropFields">
+  <label for="cropTop">首行</label><select id="cropTop"></select>
+  <label for="cropBottom">末行</label><select id="cropBottom"></select>
+  <label for="cropLeft">首列</label><select id="cropLeft"></select>
+  <label for="cropRight">末列</label><select id="cropRight"></select>
+ </div>
+ <footer><button id="skipCrop">保留全部</button><button class="primary" id="applyCrop">确认裁剪</button></footer>
+</dialog>
 <dialog id="mergeDialog" aria-labelledby="mergeTitle" aria-describedby="mergeHint">
  <div class="row"><h2 id="mergeTitle">合并居中</h2><span id="mergeArea"></span></div>
  <div class="comparison">
@@ -370,7 +400,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  <label class="fileName">表格名称<input id="tableName" maxlength="31" autocomplete="off" placeholder="输入表格名称"><span>.xlsx</span></label>
  <button class="primary" id="save">下载 Excel<span class="desktopOnly">↓</span></button>
 </div></div>
-<div class="layout"><div class="panel"><div class="row bar"><strong>原始图片</strong><small id="zoomHint">点击图片缩放</small><button id="togglePhoto" aria-expanded="true" aria-controls="picture">收起</button></div><div class="scroll picture" id="picture"><img id="photo" alt="上传的原图"></div></div>
+<div class="layout"><div class="panel"><div class="row bar"><strong>原始图片</strong><small id="zoomHint">点图缩放</small><button id="openCrop">裁剪表格</button><button id="togglePhoto" aria-expanded="true" aria-controls="picture">收起</button></div><div class="scroll picture" id="picture"><img id="photo" alt="上传的原图"></div></div>
 <div class="panel"><div class="row bar"><strong>识别结果</strong><small><span id="position" aria-label="当前选区" aria-live="polite"></span><span id="stats"></span><button id="reviewNext" type="button" title="跳到下一格待核对内容并选中问号" hidden></button></small></div><div id="editbar">
 <button id="rangeBtn" aria-pressed="false" aria-controls="grid">框选</button>
 <button id="merge" title="拖选或按住 Shift 点选范围" disabled>合并<span class="desktopOnly">单元格</span></button>
@@ -402,7 +432,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 <p class="caption"><span class="mobileOnly">轻点选格，再点编辑。点「框选」后依次点起点和终点，可合并或填色。拖动行号或列字母可多选，长按可增删行列。</span><span class="desktopOnly">拖动行号或列字母可连续选择，右键增删行列。按住 Ctrl 点选不连续的格子、行或列。Ctrl + Z 撤销，Ctrl + Y 重做。</span><br>若无法识别，裁剪去除备注列与表格标题、角色名称等表头行后再尝试识别。</p></section>
 <p role="status" id="message"></p></main>
 <dialog id="guide" aria-labelledby="guideTitle"><h2 id="guideTitle">使用说明</h2><ol>
- <li>选择或粘贴作业图片。如果识别失败，请裁掉标题、角色名和备注列，让第一行从第 1 回合开始。</li>
+ <li>选择或粘贴作业图片。识别到连续回合时会建议保留回合列和五个站位。核对紫框后确认裁剪，或保留全部。也可以在增删行列前点「裁剪表格」。</li>
  <li>点「待核对」跳到带问号的格子。<span class="mobileOnly">轻点选格，再点编辑。选格后直接点 ↑、↓、A 或圈，可替换第一个问号。</span><span class="desktopOnly">可以直接输入数字、A、↑、↓ 或圈。</span></li>
  <li><span class="mobileOnly">点「框选」，依次点起点和终点，再点「合并」或「底色」。</span><span class="desktopOnly">拖动选择范围后可以合并单元格或填色。</span>拖动行号或列字母可多选，长按或右键可增删行列。</li>
  <li>点图片中识别出的色块，可给选区填上相同的底色。开启「合并相近底色」后，色板会显示归一后的颜色。</li>
@@ -679,14 +709,12 @@ function identify(data,W,H){
    return {text,color:fill?fill.map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase():''};
   });
  });
- return trimRows(result);
-}
-function trimRows(rows){
+ // 保留识别网格在原图上的坐标，预览和实际裁剪使用相同的行列索引。
  const used=row=>row.some(a=>a.text||a.color);
- let start=rows.findIndex(used),end=rows.length;
+ let start=result.findIndex(used),end=result.length;
  if(start<0)throw Error('表格为空，请检查图片或填写内容。');
- while(!used(rows[end-1]))end--;
- return rows.slice(start,end);
+ while(!used(result[end-1]))end--;
+ return {table:result.slice(start,end),xs,ys:ys.slice(start,end),W,H};
 }
 async function recognizeFile(file){
  const image=await createImageBitmap(file),W=image.width,H=image.height;
@@ -754,7 +782,7 @@ const touchDevice=matchMedia('(pointer:coarse)');
 const defaultPrompt=$('prompt').innerHTML;
 let result=null,source,url,busy=false,rows=[],r=0,c=0;
 const historyStack=[],future=[];
-let palette=new Map();
+let palette=new Map(),geometry,canCrop=false;
 function fillColor(cell){
  if(cell.manual||!cell.color||!$('normalizeColors').checked)return cell.color;
  return palette.get(cell.color)||cell.color;
@@ -773,7 +801,7 @@ function updateColorCount(){
  $('colorCount').textContent=$('normalizeColors').checked?
   '底色 '+raw.size+' 种 → '+shown.size+' 种':'原始底色 '+raw.size+' 种，合并后 '+grouped.size+' 种';
 }
-$('normalizeColors').onchange=()=>{buildImageColors();render()};
+$('normalizeColors').onchange=()=>render();
 let selection='cell',spans=[],range=[0,0,0,0],slots=[],drag=null;
 let picked=null,selectedCells=new Set();
 const menu=$('context');
@@ -781,7 +809,7 @@ function hideMenu(){menu.hidden=true}
 const copy=table=>table.map(row=>row.map(cell=>({...cell})));
 const empty=()=>({text:'',color:''});
 const changed=()=>result&&(spans.length||JSON.stringify(rows)!==JSON.stringify(result));
-const snapshot=()=>({rows:copy(rows),spans:spans.map(s=>s.slice()),r,c,selection,range:range.slice(),picked:picked?.slice()||null});
+const snapshot=()=>({rows:copy(rows),spans:spans.map(s=>s.slice()),r,c,selection,range:range.slice(),picked:picked?.slice()||null,canCrop,palette});
 const contains=([t,l,b,a],y,x)=>t<=y&&y<=b&&l<=x&&x<=a;
 const intersects=([t,l,b,a],[y,x,h,w])=>t<=h&&b>=y&&l<=w&&a>=x;
 const address=(y,x)=>colName(x+1)+(y+1);
@@ -857,10 +885,11 @@ function selectCell(y,x,kind='cell',target=null,indices=null){
  updatePaint(chosen);
 }
 const fillBtn=$('fillBtn');
-// 用原始识别结果建立色板，手动填色和删除行列不会把常用颜色挤掉。
+// 只从保留的识别格取色，排除已删除的边框、表头和备注。
 function buildImageColors(){
  const counts=new Map(),list=$('imageColors'),fast=$('fastFills');
- for(const row of result)for(const cell of row){
+ for(const row of rows)for(const cell of row){
+  if(cell.manual)continue;
   const color=fillColor(cell);
   if(color)counts.set(color,(counts.get(color)||0)+1);
  }
@@ -1208,6 +1237,8 @@ function cellEvents(td,f,y,x){
 }
 function render(){
  stopDrag();setRangeMode(false);
+ $('openCrop').hidden=!canCrop||spans.length>0;
+ buildImageColors();
  slots=rows.map(row=>Array(row.length));
  const origins=new Map(spans.map(s=>[s[0]*rows[0].length+s[1],s]));
  const table=$('grid');table.replaceChildren();
@@ -1282,6 +1313,7 @@ function edit(axis,op){
  if(del){
   for(const index of ids.slice().reverse())spliceAxis(rowAxis,index,true);
  }else spliceAxis(rowAxis,op==='after'?ids[ids.length-1]+1:ids[0],false);
+ canCrop=false;
  selection='cell';picked=null;range=[r,c,r,c];render();
  if(touchDevice.matches)slots[r][c].scrollIntoView({block:'nearest',inline:'nearest'});
  else focusCurrent();
@@ -1308,14 +1340,14 @@ function spliceAxis(rowAxis,index,del){
 function restore(from,to){
  if(!from.length)return;
  to.push(snapshot());
- ({rows,spans,r,c,selection,range,picked}=from.pop());render();
+ ({rows,spans,r,c,selection,range,picked,canCrop,palette}=from.pop());render();
  slots[r][c].scrollIntoView({block:'nearest',inline:'nearest'});
 }
 function undo(){restore(historyStack,future)}
 function redo(){restore(future,historyStack)}
 $('undo').onclick=undo;$('redo').onclick=redo;
 document.addEventListener('keydown',e=>{
- if(e.target===$('tableName')||$('work').hidden||$('guide').open||mergeDialog.open||e.isComposing||!(e.ctrlKey||e.metaKey))return;
+ if(e.target===$('tableName')||$('work').hidden||document.querySelector('dialog[open]')||e.isComposing||!(e.ctrlKey||e.metaKey))return;
  const key=e.key.toLowerCase();
  if(key==='z'||key==='y'){
   e.preventDefault();
@@ -1323,6 +1355,7 @@ document.addEventListener('keydown',e=>{
  }
 });
 function resetEditor(){
+ canCrop=true;palette=colorGroups(result);
  rows=copy(result);spans=[];r=c=0;selection='cell';range=[0,0,0,0];drag=null;picked=null;
 }
 $('reset').onclick=()=>{
@@ -1356,8 +1389,79 @@ $('save').onclick=()=>{
   $('message').textContent='';
  }catch(e){$('message').textContent=e.message}
 };
+// 仅在左侧找到可信的回合序列时建议裁剪。保留中间漏识别的行。
+function suggestCrop(table){
+ const width=table[0].length;
+ for(let left=0;left<Math.min(3,width-5);left++){
+  const rounds=table.map(row=>/^\d{1,4}$/.test(row[left].text)?Number(row[left].text):0);
+  const top=rounds.findIndex(n=>n>0);
+  if(top<0)continue;
+  let bottom=top,hits=1,actions=0;
+  for(let i=top;i<table.length;i++){
+   if(i>top&&rounds[i]){
+    const step=rounds[i]-rounds[bottom];
+    if(step<0||step>i-bottom+1)break;
+    if(step>0)hits++;
+    bottom=i;
+   }
+   if(i-bottom>2)break;
+   if(table[i].slice(left+1,left+6).some(cell=>/[A↑↓圈]/.test(cell.text)))actions++;
+  }
+  if(hits<3||hits<(bottom-top+1)*.6||actions<2)continue;
+  // 末尾回合号可能漏读，宁可保留带动作的相邻行。
+  while(bottom+1<table.length&&table[bottom+1].slice(left+1,left+6).some(cell=>/^\d+[A↑↓圈]/.test(cell.text)))bottom++;
+  if(top||left||bottom<table.length-1||width>6)return [top,left,bottom,left+5];
+ }
+ return null;
+}
+const cropDialog=$('cropDialog'),cropFields=['cropTop','cropLeft','cropBottom','cropRight'].map($);
+function updateCrop(){
+ const [top,left,bottom,right]=cropFields.map(field=>field.selectedIndex);
+ const {xs,ys,W,H}=geometry;
+ Object.assign($('cropBox').style,{
+  left:100*xs[left][0]/W+'%',right:100*(1-xs[right][1]/W)+'%',
+  top:100*ys[top][0]/H+'%',bottom:100*(1-ys[bottom][1]/H)+'%'
+ });
+ $('cropSize').textContent=(bottom-top+1)+' 行 × '+(right-left+1)+' 列';
+ const first=rows[top][left].text,last=rows[bottom][left].text;
+ $('cropRounds').textContent=right-left===5&&/^\d+$/.test(first)&&/^\d+$/.test(last)?
+  '第 '+first+' 至 '+last+' 回合 · 5 个站位':'按识别表的行列调整';
+ $('applyCrop').disabled=!top&&!left&&bottom===ys.length-1&&right===xs.length-1;
+}
+cropFields.forEach((field,i)=>field.onchange=()=>{
+ const other=cropFields[(i+2)%4];
+ if(i<2?field.selectedIndex>other.selectedIndex:field.selectedIndex<other.selectedIndex)
+  other.selectedIndex=field.selectedIndex;
+ updateCrop();
+});
+function zoomCrop(large){
+ $('cropPreview').classList.toggle('large',large);
+ $('zoomCrop').setAttribute('aria-pressed',String(large));
+ $('zoomCrop').textContent=large?'查看全图':'放大预览';
+ $('cropScroll').scrollTop=large?Math.max(0,$('cropBox').offsetTop-20):0;
+}
+$('zoomCrop').onclick=()=>zoomCrop(!$('cropPreview').classList.contains('large'));
+function previewCrop(bounds){
+ $('cropImage').src=url;
+ cropFields.forEach((field,i)=>{
+  const axis=i%2?geometry.xs:geometry.ys;
+  field.replaceChildren(...axis.map((_,j)=>new Option(i%2?colName(j+1):String(j+1),j)));
+  field.selectedIndex=bounds[i];
+ });
+ updateCrop();cropDialog.showModal();zoomCrop(false);cropDialog.scrollTop=0;
+}
+$('openCrop').onclick=()=>previewCrop(suggestCrop(rows)||[0,0,rows.length-1,rows[0].length-1]);
+$('skipCrop').onclick=()=>cropDialog.close();
+$('applyCrop').onclick=()=>{
+ const [top,left,bottom,right]=cropFields.map(field=>field.selectedIndex);
+ remember();
+ rows=rows.slice(top,bottom+1).map(row=>row.slice(left,right+1));
+ palette=colorGroups(rows.map(row=>row.filter(cell=>!cell.manual)));
+ canCrop=false;r=c=0;selection='cell';range=[0,0,0,0];picked=null;
+ cropDialog.close();render();$('grid').parentElement.scrollTo(0,0);
+};
 async function scan(file){
- if(!file||busy||mergeDialog.open)return;
+ if(!file||busy||document.querySelector('dialog[open]'))return;
  if(file.size>16*1024*1024){$('message').textContent='图片超过 16 MB，请缩小后重试。';return}
  if(changed()&&!confirm('识别新图片会替换当前修改，继续吗？'))return;
  busy=true;$('message').textContent='';$('home').hidden=false;$('work').hidden=true;
@@ -1368,9 +1472,7 @@ async function scan(file){
  $('prompt').textContent='已收到图片，正在读取表格…';
  try{
   await new Promise(resolve=>setTimeout(resolve,50));
-  result=await recognizeFile(file);source=file.name;
-  palette=colorGroups(result);
-  buildImageColors();
+  geometry=await recognizeFile(file);result=geometry.table;source=file.name;
   historyStack.length=0;future.length=0;resetEditor();
   if(url)URL.revokeObjectURL(url);
   url=URL.createObjectURL(file);$('photo').src=url;$('photo').className='';
@@ -1378,6 +1480,8 @@ async function scan(file){
   $('tableName').value=tableTitle(source.replace(/\.[^.]+$/,''));
   $('name').textContent=source;render();
   preview.hidden=true;URL.revokeObjectURL(preview.src);preview.removeAttribute('src');
+  const bounds=suggestCrop(result);
+  if(bounds)previewCrop(bounds);
  }catch(e){$('message').textContent=e.name==='InvalidStateError'?'无法读取图片，请选择有效的 PNG 或 JPG 文件。':e.message}
  finally{
   busy=false;btn.disabled=false;btn.innerHTML=old;$('prompt').innerHTML=preview.hidden?defaultPrompt:'图片已收到，表格识别失败';
@@ -1442,7 +1546,7 @@ pasteBox.oninput=()=>pasteBox.replaceChildren();
 pasteBox.ondrop=()=>pasteBox.replaceChildren();
 pasteBox.onbeforeinput=e=>e.preventDefault();
 window.addEventListener('keydown',e=>{
- if(busy||$('guide').open||mergeDialog.open||e.altKey||!(e.ctrlKey||e.metaKey)||!(e.code==='KeyV'||e.key?.toLowerCase()==='v'))return;
+ if(busy||document.querySelector('dialog[open]')||e.altKey||!(e.ctrlKey||e.metaKey)||!(e.code==='KeyV'||e.key?.toLowerCase()==='v'))return;
  if(e.target.closest?.('#grid input, #tableName'))return;
  if(!$('home').hidden)pasteBox.focus({preventScroll:true});
  clearTimeout(pasteTimer);
@@ -1450,7 +1554,7 @@ window.addEventListener('keydown',e=>{
 },true);
 window.addEventListener('paste',e=>{
  clearTimeout(pasteTimer);
- if(busy||$('guide').open||mergeDialog.open)return;
+ if(busy||document.querySelector('dialog[open]'))return;
  const image=pastedImage(e.clipboardData);
  if(image){
   e.preventDefault();
