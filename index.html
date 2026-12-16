@@ -372,10 +372,10 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  <div id="cropScroll"><div id="cropPreview"><img id="cropImage" alt="原图上的保留范围"><div id="cropBox"></div></div></div>
  <div class="row"><button id="resetCrop">恢复自动框选</button><button id="zoomCrop" aria-controls="cropPreview" aria-pressed="false">放大预览</button></div>
  <div id="cropFields">
-  <div data-edge="0">上方<button aria-label="上方少留一行">−1行</button><button aria-label="上方多留一行">+1行</button></div>
-  <div data-edge="2">下方<button aria-label="下方少留一行">−1行</button><button aria-label="下方多留一行">+1行</button></div>
-  <div data-edge="1">左侧<button aria-label="左侧少留一列">−1列</button><button aria-label="左侧多留一列">+1列</button></div>
-  <div data-edge="3">右侧<button aria-label="右侧少留一列">−1列</button><button aria-label="右侧多留一列">+1列</button></div>
+  <div data-edge="0">上方行<button aria-label="上方多留一行">+1</button><button aria-label="上方少留一行">−1</button></div>
+  <div data-edge="2">下方行<button aria-label="下方多留一行">+1</button><button aria-label="下方少留一行">−1</button></div>
+  <div data-edge="1">左侧列<button aria-label="左侧多留一列">+1</button><button aria-label="左侧少留一列">−1</button></div>
+  <div data-edge="3">右侧列<button aria-label="右侧多留一列">+1</button><button aria-label="右侧少留一列">−1</button></div>
  </div>
  <footer><button id="skipCrop">保留全部</button><button class="primary" id="applyCrop">确认裁剪</button></footer>
 </dialog>
@@ -1791,8 +1791,8 @@ function updateCrop(){
  for(const group of cropEdges){
   const i=Number(group.dataset.edge);
   const limit=(i%2?xs:ys).length-1;
-  group.children[0].disabled=cropBounds[i]===cropBounds[(i+2)%4];
-  group.children[1].disabled=cropBounds[i]===(i<2?0:limit);
+  group.children[0].disabled=cropBounds[i]===(i<2?0:limit);
+  group.children[1].disabled=cropBounds[i]===cropBounds[(i+2)%4];
  }
  $('resetCrop').disabled=cropBounds.every((value,i)=>value===initialCrop[i]);
  $('applyCrop').disabled=!top&&!left&&bottom===ys.length-1&&right===xs.length-1;
@@ -1805,8 +1805,8 @@ for(const group of cropEdges){
   updateCrop();
   if(i%2===0&&$('cropPreview').classList.contains('large'))scrollCrop(i===2);
  }
- group.children[0].onclick=()=>moveEdge(inward);
- group.children[1].onclick=()=>moveEdge(-inward);
+ group.children[0].onclick=()=>moveEdge(-inward);
+ group.children[1].onclick=()=>moveEdge(inward);
 }
 $('resetCrop').onclick=()=>{
  cropBounds=initialCrop.slice();
