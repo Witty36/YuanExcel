@@ -432,7 +432,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
 <p class="caption"><span class="mobileOnly">轻点选格，再点编辑。点「框选」后依次点起点和终点，可合并或填色。拖动行号或列字母可多选，长按可增删行列。</span><span class="desktopOnly">拖动行号或列字母可连续选择，右键增删行列。按住 Ctrl 点选不连续的格子、行或列。Ctrl + Z 撤销，Ctrl + Y 重做。</span><br>若无法识别，裁剪去除备注列与表格标题、角色名称等表头行后再尝试识别。</p></section>
 <p role="status" id="message"></p></main>
 <dialog id="guide" aria-labelledby="guideTitle"><h2 id="guideTitle">使用说明</h2><ol>
- <li>选择或粘贴作业图片。识别到连续回合时会建议保留回合列和五个站位。核对紫框后确认裁剪，或保留全部。也可以在增删行列前点「裁剪表格」。</li>
+ <li>选择或粘贴作业图片。根据这张图里的动作和回合分布建议保留范围。核对紫框后确认裁剪，或保留全部。也可以在增删行列前点「裁剪表格」。</li>
  <li>点「待核对」跳到带问号的格子。<span class="mobileOnly">轻点选格，再点编辑。选格后直接点 ↑、↓、A 或圈，可替换第一个问号。</span><span class="desktopOnly">可以直接输入数字、A、↑、↓ 或圈。</span></li>
  <li><span class="mobileOnly">点「框选」，依次点起点和终点，再点「合并」或「底色」。</span><span class="desktopOnly">拖动选择范围后可以合并单元格或填色。</span>拖动行号或列字母可多选，长按或右键可增删行列。</li>
  <li>点图片中识别出的色块，可给选区填上相同的底色。开启「合并相近底色」后，色板会显示归一后的颜色。</li>
@@ -1389,30 +1389,68 @@ $('save').onclick=()=>{
   $('message').textContent='';
  }catch(e){$('message').textContent=e.message}
 };
-// 仅在左侧找到可信的回合序列时建议裁剪。保留中间漏识别的行。
-function suggestCrop(table){
- const width=table[0].length;
- for(let left=0;left<Math.min(3,width-5);left++){
-  const rounds=table.map(row=>/^\d{1,4}$/.test(row[left].text)?Number(row[left].text):0);
-  const top=rounds.findIndex(n=>n>0);
-  if(top<0)continue;
-  let bottom=top,hits=1,actions=0;
-  for(let i=top;i<table.length;i++){
-   if(i>top&&rounds[i]){
-    const step=rounds[i]-rounds[bottom];
-    if(step<0||step>i-bottom+1)break;
-    if(step>0)hits++;
-    bottom=i;
+// 每张图独立统计完整动作串。零散符号（例如页脚说明）不能单独确定边界。
+function suggestCrop(table,xs){
+ const height=table.length,width=table[0].length;
+ const action=text=>/^(?:\d*[A↑↓圈])+$/.test(text);
+ const number=text=>/^\d{1,4}$/.test(text)?Number(text):null;
+ const hits=table.map(row=>row.map(cell=>action(cell.text)));
+ const counts=hits.map(row=>row.filter(Boolean).length);
+ const support=table[0].map((_,x)=>hits.reduce((n,row)=>n+Number(row[x]),0));
+ const recurrent=support.map((n,x)=>n>=2?x:-1).filter(x=>x>=0);
+ if(!recurrent.length)return null;
+ const strong=hits.map((row,y)=>counts[y]>=2&&recurrent.some(x=>row[x]));
+ // 可选的回合列可以出现在任意位置，也可以缺失、重复或从中途开始。
+ const numbered=new Set();
+ for(let x=0;x<width;x++){
+  let previous=null,start=0,steps=0,activity=0;
+  for(let y=0;y<height;y++){
+   const n=number(table[y][x].text);
+   if(n===null)continue;
+   if(previous===null||n<previous||n>previous+1){
+    start=y;steps=activity=0;
+   }else if(n>previous)steps++;
+   previous=n;
+   if(counts[y])activity++;
+   if(steps>=2&&activity>=2&&steps*2>=y-start){
+    numbered.add(x);strong[start]=strong[y]=true;
    }
-   if(i-bottom>2)break;
-   if(table[i].slice(left+1,left+6).some(cell=>/[A↑↓圈]/.test(cell.text)))actions++;
   }
-  if(hits<3||hits<(bottom-top+1)*.6||actions<2)continue;
-  // 末尾回合号可能漏读，宁可保留带动作的相邻行。
-  while(bottom+1<table.length&&table[bottom+1].slice(left+1,left+6).some(cell=>/^\d+[A↑↓圈]/.test(cell.text)))bottom++;
-  if(top||left||bottom<table.length-1||width>6)return [top,left,bottom,left+5];
  }
- return null;
+ const first=strong.indexOf(true),last=strong.lastIndexOf(true);
+ if(first<0||last-first<2||strong.filter(Boolean).length<3)return null;
+ let top=first,bottom=last;
+ // 有效区中间的空回合、合并格和识别不完整的行列始终保留。
+ const body=table.slice(top,bottom+1);
+ const active=table[0].map((_,x)=>body.some(row=>action(row[x].text)));
+ const widths=xs.flatMap(([l,r],x)=>active[x]?[r-l]:[]).sort((a,b)=>a-b);
+ if(!widths.length)return null;
+ const typical=widths[Math.floor(widths.length/2)];
+ function margin(x){
+  if(active[x]||numbered.has(x))return false;
+  const cells=body.map(row=>row[x]),texts=cells.map(cell=>cell.text).filter(Boolean);
+  const w=xs[x][1]-xs[x][0];
+  if(!texts.length)return !cells.some(cell=>cell.color)&&w<typical*.7;
+  // 只去掉明显宽于动作列且包含多段长文本的外侧备注。
+  return w>typical*1.6&&texts.filter(text=>text.length>=6).length>=2;
+ }
+ let left=0,right=width-1;
+ while(left<right&&margin(left))left++;
+ while(right>left&&margin(right))right--;
+ // 保留相邻的稀疏动作行，即使回合号没有被成功读出。
+ const continuation=y=>table[y].slice(left,right+1).some((cell,i)=>
+  active[left+i]&&action(cell.text)&&(!numbered.size||/\d/.test(cell.text)));
+ while(top>0&&continuation(top-1))top--;
+ while(bottom+1<height&&continuation(bottom+1))bottom++;
+ if(!numbered.size){
+  // 没有回合序列时，边缘的非空行也可能是有效动作，不建议删除。
+  const occupied=row=>row.slice(left,right+1).some(cell=>cell.text||cell.color);
+  for(let y=0;y<height;y++)if(occupied(table[y])){
+   top=Math.min(top,y);bottom=Math.max(bottom,y);
+  }
+ }
+ if(!top&&!left&&bottom===height-1&&right===width-1)return null;
+ return [top,left,bottom,right];
 }
 const cropDialog=$('cropDialog'),cropFields=['cropTop','cropLeft','cropBottom','cropRight'].map($);
 function updateCrop(){
@@ -1423,9 +1461,7 @@ function updateCrop(){
   top:100*ys[top][0]/H+'%',bottom:100*(1-ys[bottom][1]/H)+'%'
  });
  $('cropSize').textContent=(bottom-top+1)+' 行 × '+(right-left+1)+' 列';
- const first=rows[top][left].text,last=rows[bottom][left].text;
- $('cropRounds').textContent=right-left===5&&/^\d+$/.test(first)&&/^\d+$/.test(last)?
-  '第 '+first+' 至 '+last+' 回合 · 5 个站位':'按识别表的行列调整';
+ $('cropRounds').textContent='保留 '+address(top,left)+' 至 '+address(bottom,right);
  $('applyCrop').disabled=!top&&!left&&bottom===ys.length-1&&right===xs.length-1;
 }
 cropFields.forEach((field,i)=>field.onchange=()=>{
@@ -1450,7 +1486,7 @@ function previewCrop(bounds){
  });
  updateCrop();cropDialog.showModal();zoomCrop(false);cropDialog.scrollTop=0;
 }
-$('openCrop').onclick=()=>previewCrop(suggestCrop(rows)||[0,0,rows.length-1,rows[0].length-1]);
+$('openCrop').onclick=()=>previewCrop(suggestCrop(rows,geometry.xs)||[0,0,rows.length-1,rows[0].length-1]);
 $('skipCrop').onclick=()=>cropDialog.close();
 $('applyCrop').onclick=()=>{
  const [top,left,bottom,right]=cropFields.map(field=>field.selectedIndex);
@@ -1480,7 +1516,7 @@ async function scan(file){
   $('tableName').value=tableTitle(source.replace(/\.[^.]+$/,''));
   $('name').textContent=source;render();
   preview.hidden=true;URL.revokeObjectURL(preview.src);preview.removeAttribute('src');
-  const bounds=suggestCrop(result);
+  const bounds=suggestCrop(result,geometry.xs);
   if(bounds)previewCrop(bounds);
  }catch(e){$('message').textContent=e.name==='InvalidStateError'?'无法读取图片，请选择有效的 PNG 或 JPG 文件。':e.message}
  finally{
