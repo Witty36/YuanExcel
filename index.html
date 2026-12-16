@@ -255,7 +255,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;col
  #grid .grip.end{bottom:-8px;right:-8px}
  #grid .grip.end.atRight{right:0;width:20px;justify-items:end}
  #grid .grip.end.atBottom{bottom:0;height:20px;align-items:end}
- #grid .grip::before{content:"";width:6px;height:6px;background:#7950da;border:1px solid white;border-radius:2px}
+ #grid .grip::before{content:"";box-sizing:border-box;width:6px;height:6px;background:#7950da;border:1px solid white;border-radius:1px}
  #grid.resizing .grip,#grid.resizing textarea{pointer-events:none}
  #grid.resizing .grip:not(.preview){opacity:0}
  #grid tbody th{z-index:2}
